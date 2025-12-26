@@ -18,3 +18,8 @@ __pycache__/
 
 # Docker artifacts
 postgres-db
+.env
+data/
+airflow/logs/
+__pycache__/
+*.pyc
