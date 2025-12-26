@@ -1,0 +1,20 @@
+# Environment & secrets
+.env
+.env.*
+
+# Data files
+data/
+*.parquet
+*.csv
+
+# Airflow runtime files
+airflow/logs/
+airflow/__pycache__/
+dags/__pycache__/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Docker artifacts
+postgres-db
