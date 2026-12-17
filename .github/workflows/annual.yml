@@ -32,3 +32,13 @@ jobs:
       - run: dbt build --profiles-dir .
       - run: |
           python -c "import shapefile; s=shapefile.Reader('zones.zip'); print(s.fields,s.record(0),s.bbox)"
+      - run: python -u analyze.py
+      - run: python -u powerbi.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: annual-results
+          path: |
+            annual/public
+            annual/PowerBI.zip
+            annual/target/run_results.json
