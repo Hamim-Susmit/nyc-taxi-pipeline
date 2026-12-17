@@ -45,11 +45,14 @@ jobs:
           END $check$;
           ROLLBACK;
           SQL
+          docker compose exec -T postgres psql -U taxi_dashboard -d taxi_reporting -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM taxi_days'
           docker compose up -d --no-deps dashboard
           python -m pip install playwright==1.51.0
           python -m playwright install chromium
-          curl --retry 6 --retry-connrefused --fail http://127.0.0.1:8090/days -o days.json
+          curl --retry 3 --retry-connrefused --fail http://127.0.0.1:8090/days -o days.json
           python dashboard/check.py
+      - if: failure()
+        run: docker compose logs --tail=40 dashboard postgres
       - uses: actions/upload-artifact@v4
         with:
           name: january-2024

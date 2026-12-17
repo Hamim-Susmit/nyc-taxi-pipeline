@@ -2,6 +2,7 @@
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
 from pathlib import Path
 
 import psycopg2
@@ -28,6 +29,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data = json.dumps(snapshot()).encode()
             except psycopg2.Error:
+                logging.exception("Reporting query failed")
                 self.send_error(503, "Reporting database unavailable")
                 return
             mime = "application/json"

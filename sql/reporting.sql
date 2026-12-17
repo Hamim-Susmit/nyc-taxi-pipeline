@@ -28,7 +28,8 @@ SELECT 'CREATE DATABASE taxi_reporting' WHERE NOT EXISTS
 CREATE EXTENSION IF NOT EXISTS postgres_fdw;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 CREATE SERVER IF NOT EXISTS taxi_source FOREIGN DATA WRAPPER postgres_fdw
-    OPTIONS (host '127.0.0.1', dbname 'taxi_analytics', port '5432', updatable 'false');
+    OPTIONS (host 'postgres', dbname 'taxi_analytics', port '5432', updatable 'false');
+ALTER SERVER taxi_source OPTIONS (SET host 'postgres');
 CREATE USER MAPPING IF NOT EXISTS FOR taxi_dashboard SERVER taxi_source
     OPTIONS (user 'taxi_reader', password 'local_reader');
 GRANT USAGE ON FOREIGN SERVER taxi_source TO taxi_dashboard;
