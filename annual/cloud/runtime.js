@@ -17,12 +17,13 @@ async function update(db,prev){
  const now=Date.now();
  let batch=null;
  try{
-  const res=await fetch(SOURCE,{redirect:'error',signal:AbortSignal.timeout(6000)});
+  const res=await fetch(SOURCE,{redirect:'manual',headers:{'User-Agent':'NYCTaxiDashboard/1.0'}});
+  if(!res.ok)console.warn('Release status '+res.status);
   if(res.ok){
    const x=await res.json();
    if(valid(x)&&x.run>=prev.run)batch=x;
   }
- }catch(e){console.warn('Snapshot source unavailable');}
+ }catch(e){console.warn('Snapshot source unavailable',String(e).slice(0,180));}
  if(batch)await db.prepare('UPDATE releases SET payload=?, run=?, checked=?, synced=? WHERE id=1 AND run<=?').bind(JSON.stringify(batch.files),batch.run,now,now,batch.run).run();
  else await db.prepare('UPDATE releases SET checked=? WHERE id=1').bind(now).run();
 }
