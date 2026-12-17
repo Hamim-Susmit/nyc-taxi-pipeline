@@ -45,3 +45,23 @@ CREATE TABLE IF NOT EXISTS taxi_lineage (
     layer text PRIMARY KEY CHECK (layer IN ('staging', 'facts')),
     source_sha256 text NOT NULL
 );
+
+CREATE OR REPLACE VIEW trip_features AS
+SELECT tpep_pickup_datetime::date AS service_date,
+       CASE WHEN trip_distance < 1 THEN 0
+            WHEN trip_distance < 3 THEN 1
+            WHEN trip_distance < 5 THEN 2
+            WHEN trip_distance < 10 THEN 3 ELSE 4 END AS band,
+       extract(epoch FROM (tpep_dropoff_datetime - tpep_pickup_datetime)) AS seconds,
+       total_amount
+FROM stg_taxi_trips;
+
+CREATE TABLE IF NOT EXISTS fact_trip_mix (
+    service_date date NOT NULL,
+    band smallint CHECK (band BETWEEN 0 AND 4),
+    trips integer NOT NULL CHECK (trips > 0),
+    charges numeric NOT NULL,
+    timed_trips integer NOT NULL CHECK (timed_trips BETWEEN 0 AND trips),
+    timed_seconds numeric NOT NULL,
+    PRIMARY KEY (service_date, band)
+);

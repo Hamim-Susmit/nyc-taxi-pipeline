@@ -47,9 +47,11 @@ jobs:
           SQL
           docker compose exec -T postgres psql -U taxi_dashboard -d taxi_reporting -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM taxi_days'
           docker compose up -d --no-deps dashboard
-          python -m pip install playwright==1.51.0
+          python -m pip install playwright==1.51.0 duckdb==1.3.2
           python -m playwright install chromium
           curl --retry 3 --retry-connrefused --fail http://127.0.0.1:8090/days -o days.json
+          curl -fsSL --retry 3 --max-time 150 https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-01.parquet -o trips.parquet
+          python dashboard/verify_mix.py
           python dashboard/check.py
       - if: failure()
         run: docker compose logs --tail=40 dashboard postgres
@@ -59,4 +61,7 @@ jobs:
           path: |
             report.json
             demand.png
+            trip_mix.parquet
+            taxi-explorer.html
+            patterns.png
           if-no-files-found: error

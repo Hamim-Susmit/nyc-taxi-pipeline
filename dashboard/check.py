@@ -22,6 +22,10 @@ with sync_playwright() as p:
     expect(cards).to_have_text(["2,869,979", "$78,478,894.71", "$27.34", "18:00"])
     expect(page.locator(".cell")).to_have_count(168)
     page.screenshot(path="demand.png", full_page=True)
+    expect(page.locator(".band")).to_have_count(5)
+    expect(page.locator("#curve circle")).to_have_count(48)
+    print("Distance insight", page.locator("#insight").inner_text())
+    page.locator("#patterns").screenshot(path="patterns.png")
     for mode, count in (("Weekdays", 23), ("Weekends", 8)):
         page.get_by_text(mode, exact=True).click()
         expect(page.locator(".bar")).to_have_count(count)
@@ -36,6 +40,17 @@ with sync_playwright() as p:
     from datetime import date
     assert len(rows) == 8 and all(date.fromisoformat(r["date"]).weekday() >= 5 for r in rows)
     assert sum(int(r["trips"]) for r in rows) == int(cards.first.inner_text().replace(",", ""))
+    expect(page.locator("#scope")).to_contain_text("733,981")
+    with page.expect_download() as mix_download:
+        page.locator("#exportMix").click()
+    with mix_download.value.path().open() as fp:
+        bands = list(csv.DictReader(fp))
+    assert len(bands) == 5 and sum(int(b["trips"]) for b in bands) == 733981
     page.set_viewport_size({"width": 390, "height": 840})
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.context.set_offline(True)
+    page.goto(Path("taxi-explorer.html").resolve().as_uri())
+    expect(page.locator("#scope")).to_contain_text("2,869,979")
+    page.locator("#filters button").nth(1).click()
+    expect(page.locator("#scope")).to_contain_text("2,135,998")
     browser.close()

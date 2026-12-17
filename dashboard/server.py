@@ -13,11 +13,11 @@ def snapshot():
         db.set_session(readonly=True)
         cur.execute("SET LOCAL statement_timeout = '10s'")
         cur.execute("""
-            SELECT service_date, total_trips, total_revenue, pickups
-            FROM public.taxi_days ORDER BY service_date
+            SELECT service_date, total_trips, total_revenue, pickups, bands
+            FROM public.taxi_mix ORDER BY service_date
         """)
-        return [dict(date=d.isoformat(), trips=n, cents=int(round(amount * 100)), hours=h)
-                for d, n, amount, h in cur.fetchall()]
+        return [dict(date=d.isoformat(), trips=n, cents=int(round(amount * 100)), hours=h, bands=bands)
+                for d, n, amount, h, bands in cur.fetchall()]
 
 
 class Handler(BaseHTTPRequestHandler):

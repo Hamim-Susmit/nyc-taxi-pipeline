@@ -21,7 +21,17 @@ WHERE (SELECT count(*) FROM taxi_lineage WHERE source_sha256=s.source_sha256)=2
   AND (SELECT sum(total_trips) FROM fact_trips_daily) =
       (SELECT rows_count FROM taxi_quality WHERE reason='accepted');
 
-GRANT SELECT ON public.published_days TO taxi_reader;
+CREATE OR REPLACE VIEW public.published_mix AS
+SELECT d.*, m.bands
+FROM published_days d JOIN (
+    SELECT service_date, jsonb_agg(jsonb_build_object(
+        'band', band, 'trips', trips, 'cents', round(charges * 100),
+        'timed', timed_trips, 'seconds', timed_seconds
+    ) ORDER BY band) AS bands
+    FROM fact_trip_mix GROUP BY service_date
+) m USING (service_date);
+
+GRANT SELECT ON public.published_days, public.published_mix TO taxi_reader;
 SELECT 'CREATE DATABASE taxi_reporting' WHERE NOT EXISTS
     (SELECT FROM pg_database WHERE datname='taxi_reporting') \gexec
 \connect taxi_reporting
@@ -37,3 +47,8 @@ CREATE FOREIGN TABLE IF NOT EXISTS public.taxi_days (
     service_date date, total_trips integer, total_revenue numeric, pickups jsonb
 ) SERVER taxi_source OPTIONS (schema_name 'public', table_name 'published_days');
 GRANT SELECT ON public.taxi_days TO taxi_dashboard;
+
+CREATE FOREIGN TABLE IF NOT EXISTS public.taxi_mix (
+    service_date date, total_trips integer, total_revenue numeric, pickups jsonb, bands jsonb
+) SERVER taxi_source OPTIONS (schema_name 'public', table_name 'published_mix');
+GRANT SELECT ON public.taxi_mix TO taxi_dashboard;

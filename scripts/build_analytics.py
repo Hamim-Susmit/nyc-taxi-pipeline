@@ -38,6 +38,22 @@ def run_analytics():
             FROM stg_taxi_trips
             GROUP BY 1,2
         """)
+        cur.execute("TRUNCATE fact_trip_mix")
+        cur.execute("""
+            INSERT INTO fact_trip_mix
+            SELECT service_date, band, count(*), sum(total_amount),
+                   count(*) FILTER (WHERE seconds <= 10800),
+                   coalesce(sum(seconds) FILTER (WHERE seconds <= 10800), 0)
+            FROM trip_features GROUP BY service_date, band
+        """)
+        cur.execute("""
+            SELECT FROM fact_trips_daily d FULL JOIN
+                (SELECT service_date, sum(trips) AS n, sum(charges) AS amount
+                 FROM fact_trip_mix GROUP BY service_date) m ON d.date=m.service_date
+            WHERE d.total_trips IS DISTINCT FROM m.n OR d.total_revenue IS DISTINCT FROM m.amount
+        """)
+        if cur.fetchone() is not None:
+            raise ValueError("Trip mix differs from daily facts")
         cur.execute("""
             SELECT COUNT(*) > 0 AND COUNT(*) = (SELECT SUM(total_trips) FROM fact_trips_daily)
                 AND COUNT(*) = (SELECT SUM(total_trips) FROM fact_trips_hourly)

@@ -22,6 +22,20 @@ article:first-child{background:#ffca48;border-color:#ffca48}article:first-child 
 .cell{height:23px;border-radius:3px}.cell:focus,.cell:hover{outline:2px solid #e49d0d}
 #legend{display:inline-block;width:95px;height:10px;background:linear-gradient(90deg,#e6f4ef,#00615e);margin:0 7px}
 @media(max-width:760px){#cards{grid-template-columns:1fr 1fr;gap:5px}article,section,main{padding:10px}#bars{gap:2px}.bar:nth-child(even) span{display:none}button{font-size:13px;padding:8px}}
+#patterns{margin-top:26px}#patterns h2{font-size:21px}
+#mix{display:grid;gap:15px;margin-top:20px}
+.pair{display:grid;grid-template-columns:95px 1fr 100px 95px;gap:14px;align-items:center}
+.share{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:bold}
+.share i{display:block;height:10px;border-radius:3px;background:#117e78}
+.share+i,.share:nth-child(2) i{background:#eaa528}
+#legend2{display:flex;gap:15px;font-size:13px;margin-top:18px}
+#legend2 b:before{content:"";display:inline-block;width:13px;height:9px;background:#117e78;margin-right:5px}
+#legend2 b+b:before{background:#eaa528}
+#insight{background:#eaf4ef;padding:14px;border-radius:7px;margin-top:18px}
+#curve{min-width:620px;width:100%;display:block}
+#curve circle:focus{outline:none;stroke:#102e35;stroke-width:3}
+#curve text{font:13px Arial;fill:#3d5558}
+@media(max-width:760px){.pair{font-size:12px;grid-template-columns:65px 1fr 55px 56px;gap:4px}.share{gap:3px;font-size:10px}#patterns h2{font-size:18px}}
 </style>
 <header><div><b>YELLOW TAXI &nbsp; / &nbsp; ANALYTICS</b><span id="month">NYC TLC</span></div></header>
 <main>
@@ -36,6 +50,16 @@ article:first-child{background:#ffca48;border-color:#ffca48}article:first-child 
 <section><div class="row"><h2>When are pickups busiest?</h2><small>Low <i id="legend"></i> High</small></div>
 <p>Average pickups per observed day, by local hour. Blank cells have no observations.</p>
 <div style="overflow:auto"><div id="heat"></div></div><small id="point"></small></section>
+<div id="patterns">
+<section><div class="row"><h2>Which trips account for the most charges?</h2><button id="exportMix">Export trip mix ↓</button></div>
+<p id="scope"></p>
+<div id="legend2"><b>Share of trips</b><b>Share of charges</b></div>
+<div id="mix"></div><p id="insight"></p><small id="coverage"></small></section>
+<section><h2>How does the pickup rush shift?</h2>
+<p>Average pickups per observed date at each hour · full month comparison</p>
+<div style="overflow:auto"><svg id="curve" role="img" aria-label="Hourly pickup comparison by day type" viewBox="0 0 1040 260"></svg></div>
+<div class="row"><small id="compare"></small><small id="hover">Focus a point for its value</small></div>
+</section></div>
 <p><small>Source · NYC TLC yellow taxi records. Accepted trips only. Charges include applicable fees and exclude cash tips. Reload for the latest snapshot.</small></p>
 </div></main>
 <script>
@@ -55,6 +79,7 @@ function render(){
  selected=rows.filter(r=>!mode||(mode===1?dow(r)<5:dow(r)>=5));
  const n=selected.length;el('content').hidden=!n;el('csv').disabled=!n;
  if(!n){el('status').textContent='No verified rows for this selection. Check the pipeline audit.';return}
+ drawMix();drawCurve();
  const trips=sum(selected,'trips'), cost=sum(selected,'cents');
  const hours=Array.from({length:24},(_,h)=>selected.reduce((s,r)=>s+(r.hours[h]||0),0));
  const top=Math.max(...hours);
@@ -94,6 +119,61 @@ el('csv').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
  a.download='taxi-'+selected[0].date+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+let mix=[];
+const labels=['< 1 mi','1–<3 mi','3–<5 mi','5–<10 mi','10+ mi'];
+const percent=x=>(100*x).toFixed(1)+'%';
+function drawMix(){
+ const all=selected.flatMap(r=>r.bands),n=sum(all,'trips'),cost=sum(all,'cents');
+ const timed=sum(all,'timed');
+ mix=labels.map((label,i)=>{
+  const g=all.filter(r=>r.band===i),count=sum(g,'trips'),amount=sum(g,'cents'),valid=sum(g,'timed');
+  return {label,count,amount,valid,minutes:valid?(sum(g,'seconds')/60/valid).toFixed(1):null,
+          volume:count/n,value:cost?amount/cost:0};
+ });
+ el('scope').textContent=buttons[mode].textContent+' · '+selected.length+' days · '+fmt(n)+' trips';
+ const bar=x=>'<div class="share"><i style="width:'+x*85+'%"></i>'+percent(x)+'</div>';
+ el('mix').innerHTML='<div class="pair"><small>Distance</small><small>Share of total</small><small>Avg charge</small><small>Avg time</small></div>'+
+ mix.map(m=>'<div class="pair band"><b>'+m.label+'</b><div>'+bar(m.volume)+bar(m.value)+'</div><span>'+
+  (m.count?usd(m.amount/m.count):'—')+'</span><span>'+(m.minutes?m.minutes+' min':'—')+'</span></div>').join('');
+ const long=mix[4];
+ el('insight').textContent='Trips of 10 miles or more made up '+percent(long.volume)+' of pickups and '+percent(long.value)+' of charges.';
+ el('coverage').textContent='Duration averages exclude '+fmt(n-timed)+' trips over 3 hours. All accepted trips count toward charges and volume.';
+}
+el('exportMix').onclick=()=>{
+ const lines=mix.map(m=>[m.label,m.count,(m.amount/100).toFixed(2),m.valid,m.minutes].join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['distance,trips,charges_usd,timed_trips,mean_minutes',...lines].join('\\n')],{type:'text/csv'}));
+ a.download='trip-mix-'+mode+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function drawCurve(){
+ const groups=[rows.filter(r=>dow(r)<5),rows.filter(r=>dow(r)>=5)];
+ const series=groups.map(g=>Array.from({length:24},(_,h)=>{
+  const seen=g.filter(r=>r.hours[h]!=null);
+  return seen.length?seen.reduce((s,r)=>s+r.hours[h],0)/seen.length:null;
+ }));
+ const ceiling=Math.max(4000,Math.ceil(Math.max(...series.flat())/4000)*4000);
+ const x=i=>65+i*41,y=v=>218-v*190/ceiling;
+ let svg='',peaks=[];
+ for(let i=0;i<=4;i++){
+  const v=i*ceiling/4;
+  svg+='<path stroke="#dde8e5" d="M65 '+y(v)+'H1010"/><text x="52" text-anchor="end" y="'+(y(v)+4)+'">'+fmt(v)+'</text>';
+ }
+ series.forEach((a,j)=>{
+  const color=j?'#bf7200':'#117e78',name=j?'Weekend':'Weekday';
+  if(!a.some(v=>v!=null))return;
+  const best=a.indexOf(Math.max(...a.filter(v=>v!=null)));
+  peaks.push('<b style="color:'+color+'">'+name+' peak '+hh(best)+'</b>');
+  const path=a.map((v,i)=>v==null?'':(a[i-1]==null?'M':'L')+x(i)+' '+y(v)).join(' ');
+  svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" '+(j?'stroke-dasharray="7 4"':'')+'/>';
+  a.forEach((v,i)=>{
+   if(v==null)return;
+   const tip=name+' · '+hh(i)+' · '+fmt(Math.round(v))+' pickups';
+   svg+='<circle tabindex="0" aria-label="'+tip+'" cx="'+x(i)+'" cy="'+y(v)+'" r="'+(best===i?7:3.5)+'" fill="'+color+'"><title>'+tip+'</title></circle>';
+  });
+ });
+ for(let i=0;i<24;i++)svg+='<text x="'+x(i)+'" y="243" text-anchor="middle">'+i+'</text>';
+ el('curve').innerHTML=svg;el('compare').innerHTML=peaks.join(' &nbsp; / &nbsp; ');
+ el('curve').querySelectorAll('circle').forEach(c=>c.onfocus=c.onmouseenter=()=>el('hover').textContent=c.getAttribute('aria-label'));
+}
 fetch('/days').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
  rows=data;if(rows.length)el('month').textContent=rows[0].date+'  –  '+rows.at(-1).date;
  render();
