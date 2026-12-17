@@ -1,10 +1,25 @@
-# NYC Yellow Taxi Pipeline
+# NYC Yellow Taxi Pipeline and Demand Analytics
 
 Replay a published NYC Taxi and Limousine Commission month with Airflow, PostgreSQL and Docker Compose. The loader streams Parquet into a temporary file and copies seven columns in 50,000-row batches. A final audit compares each daily and hourly group against staged trips and checks the source identity.
 
 **January 2024** · 2,964,624 input trips · 2,869,979 accepted · 744 hourly groups · $78,478,894.71 recorded charges.
 
 [Results, chart, dictionary and troubleshooting](docs/validation.md) · [Reference metrics](docs/january-2024.json) · [CI workflow](.github/workflows/tlc-replay.yml) · [TLC source](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+
+## Interactive analytics and data virtualization
+
+[Open the dashboard guide](docs/explorer.md) · [View the reporting SQL](sql/reporting.sql) · [Browser verification](https://github.com/Hamim-Susmit/nyc-taxi-pipeline/actions/runs/49988529101)
+
+![January 2024 yellow taxi demand dashboard](docs/demand.png)
+
+The busiest pickup hour shifted two hours earlier on weekends. Daily volume differed by only about 1.2%. For service planning, compare the timing of trips across more months before changing shift coverage.
+
+| January selection | Trips per day | Average charge | Peak hour |
+|---|---:|---:|---|
+| 23 weekdays | 92,869 | $27.77 | 6 PM |
+| 8 weekend days | 91,748 | $26.12 | 4 PM |
+
+After replay, run `docker compose up -d --no-deps dashboard` and open [localhost:8090](http://127.0.0.1:8090/). A separate reporting database reads the published warehouse aggregates through PostgreSQL foreign tables. Switch metrics, compare weekdays with weekends and export your selection without copying raw records.
 
 ## Architecture
 
