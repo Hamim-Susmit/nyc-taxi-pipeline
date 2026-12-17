@@ -1,0 +1,27 @@
+name: Public dashboard health
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '13 13 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: public-health-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  anonymous:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install playwright==1.51.0
+          python -m playwright install chromium
+          python annual/check_public.py

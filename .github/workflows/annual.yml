@@ -2,6 +2,9 @@ name: Annual intelligence
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+    paths: ['annual/**', '.github/workflows/annual.yml']
   workflow_dispatch:
   schedule:
     - cron: '27 10 * * 1'
@@ -40,6 +43,7 @@ jobs:
           python -m playwright install chromium
           python browser.py
       - run: python -u powerbi.py
+      - run: python verify_release.py
       - name: Check report health and forecast error
         run: python monitor.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -53,3 +57,45 @@ jobs:
             annual/forecast.png
             annual/target/run_results.json
             annual/health.json
+            annual/snapshot.json
+  publish:
+    needs: annual
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: annual-results
+      - name: Publish only the four validated aggregates
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const body = fs.readFileSync('snapshot.json');
+            const snapshot = JSON.parse(body);
+            if (snapshot.run !== context.runId || body.length > 950000 ||
+                Object.keys(snapshot.files).sort().join(',') !== 'daily.csv,data.json,sources.csv,zones.csv') {
+              throw Error('Unexpected release payload');
+            }
+            const repo = context.repo;
+            const branch = 'taxi-published';
+            const ref = 'heads/' + branch;
+            const get = async () => {
+              try { return (await github.rest.git.getRef({...repo,ref})).data.object.sha; }
+              catch (e) { if(e.status !== 404) throw e; }
+            };
+            const previous = await get();
+            const tree = await github.rest.git.createTree({...repo,tree:[{
+              path:'snapshot.json', mode:'100644', type:'blob', content:body.toString('utf8')
+            }]});
+            const commit = await github.rest.git.createCommit({...repo,tree:tree.data.sha,
+              parents:previous?[previous]:[],message:'Verified taxi data from '+context.sha});
+            const sha = commit.data.sha;
+            if(previous) await github.rest.git.updateRef({...repo,ref,sha,force:false});
+            else await github.rest.git.createRef({...repo,ref:'refs/'+ref,sha});
+            if(await get() !== sha) throw Error('Snapshot publication mismatch');
+

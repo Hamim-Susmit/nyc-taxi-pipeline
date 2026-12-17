@@ -33,11 +33,16 @@ strong{display:block;font-size:clamp(20px,2.2vw,30px);letter-spacing:-1px;font-v
 table{width:100%;font-size:14px;border-collapse:collapse}td,th{text-align:right;padding:9px 3px;border-bottom:1px solid #dbe6e7}
 td:first-child,th:first-child{text-align:left}footer{padding:24px 0}#alertlist{max-height:300px;overflow:auto}
 [hidden]{display:none!important}@media(max-width:850px){.atlas,.two{grid-template-columns:1fr}#kpis{grid-template-columns:1fr 1fr}#geo{height:360px}nav{font-size:14px}.wrap{padding:14px}#kpis article{padding:12px}button{padding:8px}.atlas section{padding:14px}#compare div{grid-template-columns:100px 1fr 67px}}
+.intro{margin-top:16px;border-left:5px solid #117e78;padding:14px 18px}.intro p{max-width:94ch}summary{color:#016762;cursor:pointer;font-weight:600;margin-top:8px}header nav{gap:18px;font-size:14px}header a{text-underline-offset:4px}
 </style>
-<header><div class="wrap"><b><em>NYC</em> TAXI INTELLIGENCE</b><a href="daily.csv" download>Download daily CSV</a></div></header>
+<header><div class="wrap"><b><em>NYC</em> TAXI INTELLIGENCE</b><nav><a href="https://github.com/Hamim-Susmit/nyc-taxi-pipeline">GitHub</a><a href="https://github.com/Hamim-Susmit/nyc-taxi-pipeline/blob/b84ad79ce7daaacbf73fae7965e8208f13366f18/annual/README.md#architecture">Architecture</a><a href="daily.csv" download>Daily CSV</a></nav></div></header>
 <main class="wrap">
 <div class="row"><div><h1>Yellow taxi demand</h1><p class="note">New York City · 2024 · Historical analysis</p></div>
 <nav><button id="explore" aria-pressed="true">Zone explorer</button><button id="predict" aria-pressed="false">Forecast review</button></nav></div>
+<section class="intro"><b>Project overview</b><p>Explore 39.7 million accepted trips across 263 taxi zones. Compare pickup and drop-off patterns, then review how daily forecasts performed against the prior week.</p>
+<details><summary>Engineering approach and results</summary><p>DuckDB processes monthly TLC files. dbt reconciles zone flows and charges. A Python model uses calendar and prior demand to estimate next-day trips. Observed weather is reserved for historical comparisons.</p>
+<p>December mean absolute error fell from 24,806 to 12,740 trips per day in a 31-day backtest. These 2024 results do not measure present-day demand.</p>
+<p><a href="https://github.com/Hamim-Susmit/nyc-taxi-pipeline/blob/b84ad79ce7daaacbf73fae7965e8208f13366f18/docs/PowerBI.zip">Power BI project</a> · <a href="https://github.com/Hamim-Susmit/nyc-taxi-pipeline/actions/workflows/annual.yml">Pipeline checks</a></p></details></section>
 <p id="status" role="status">Loading verified data…</p>
 <div id="app" hidden>
 <div id="kpis"></div>
