@@ -59,7 +59,7 @@ def month_load(month, refresh=False):
 
 def context():
     download(TLC + "/misc/taxi_zones.zip", "zones.zip")
-    download("https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/2024/USW00094728.csv", "weather.csv")
+    download("https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/USW00094728.csv.gz", "weather.csv.gz")
 
 
 if __name__ == "__main__":

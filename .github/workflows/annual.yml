@@ -27,5 +27,8 @@ jobs:
           key: monthly-2024-${{ hashFiles('annual/ingest.py') }}
       - run: |
           python -u ingest.py
-          head -2 weather.csv
+          gzip -cd weather.csv.gz | sed -n '/,20240101,/p'
           unzip -l zones.zip
+      - run: dbt build --profiles-dir .
+      - run: |
+          python -c "import shapefile; s=shapefile.Reader('zones.zip'); print(s.fields,s.record(0),s.bbox)"
