@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC Yellow Taxi | Demand explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#142e35;font:15px Arial,sans-serif}
+header{background:#102e35;color:white;border-top:6px solid #ffc33b}
+main,header div{max-width:1220px;margin:auto;padding:23px 32px}
+header div,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header b{letter-spacing:2px;font-size:13px}header b:before{content:"NYC";background:#ffc33b;color:#102e35;padding:6px;margin-right:12px;letter-spacing:-1px;font-size:16px}
+h1{font-size:34px;letter-spacing:-1px;margin:6px 0}h2{font-size:18px;margin:0}p,small{color:#54696d;line-height:1.5}p{margin:6px 0}
+button,select{border:1px solid #cdd7d4;background:white;color:#163840;font:inherit;padding:9px 14px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#143c43;color:white}button:hover,select:hover{outline:2px solid #edaf2a}
+section,article{background:white;border:1px solid #dae2de;border-radius:12px;padding:20px;margin-top:16px}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+strong{display:block;font-size:clamp(19px,2vw,29px);letter-spacing:-.6px;margin:9px 0 4px}
+article:first-child{background:#ffca48;border-color:#ffca48}article:first-child small{color:#243a3e}
+#bars{height:190px;display:flex;align-items:end;gap:5px;margin:15px 0 25px;background:repeating-linear-gradient(to top,#e7efec 0 1px,transparent 1px 25%)}
+.bar{background:#137c78;position:relative;flex:1;border-radius:4px 4px 0 0;min-width:0}
+.bar span{position:absolute;top:calc(100% + 6px);font-size:11px;width:100%;text-align:center}
+.bar:hover,.bar:focus{background:#ffc33b}
+#heat{display:grid;grid-template-columns:38px repeat(24,1fr);gap:4px;font-size:12px;align-items:center;text-align:center;min-width:655px;margin:12px 0}
+.cell{height:23px;border-radius:3px}.cell:focus,.cell:hover{outline:2px solid #e49d0d}
+#legend{display:inline-block;width:95px;height:10px;background:linear-gradient(90deg,#e6f4ef,#00615e);margin:0 7px}
+@media(max-width:760px){#cards{grid-template-columns:1fr 1fr;gap:5px}article,section,main{padding:10px}#bars{gap:2px}.bar:nth-child(even) span{display:none}button{font-size:13px;padding:8px}}
+#patterns{margin-top:26px}#patterns h2{font-size:21px}
+#mix{display:grid;gap:15px;margin-top:20px}
+.pair{display:grid;grid-template-columns:95px 1fr 100px 95px;gap:14px;align-items:center}
+.share{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:bold}
+.share i{display:block;height:10px;border-radius:3px;background:#117e78}
+.share+i,.share:nth-child(2) i{background:#eaa528}
+#legend2{display:flex;gap:15px;font-size:13px;margin-top:18px}
+#legend2 b:before{content:"";display:inline-block;width:13px;height:9px;background:#117e78;margin-right:5px}
+#legend2 b+b:before{background:#eaa528}
+#insight{background:#eaf4ef;padding:14px;border-radius:7px;margin-top:18px}
+#curve{min-width:620px;width:100%;display:block}
+#curve circle:focus{outline:none;stroke:#102e35;stroke-width:3}
+#curve text{font:13px Arial;fill:#3d5558}
+@media(max-width:760px){.pair{font-size:12px;grid-template-columns:65px 1fr 55px 56px;gap:4px}.share{gap:3px;font-size:10px}#patterns h2{font-size:18px}}
+</style>
+<header><div><b>YELLOW TAXI &nbsp; / &nbsp; ANALYTICS</b><span id="month">NYC TLC</span></div></header>
+<main>
+<div class="row"><h1>Pickup demand</h1><nav id="filters">
+<button aria-pressed="true">All days</button><button aria-pressed="false">Weekdays</button><button aria-pressed="false">Weekends</button>
+<button id="csv" disabled>Export CSV ↓</button></nav></div>
+<p id="status" role="status">Reading the reporting database…</p>
+<div id="content" hidden>
+<div id="cards"></div>
+<section><div class="row"><h2>Daily performance</h2><select aria-label="Daily metric" id="metric"><option value="trips">Trips</option><option value="cents">Passenger charges</option></select></div>
+<p id="peak"></p><div id="bars"></div><small id="detail"></small></section>
+<section><div class="row"><h2>When are pickups busiest?</h2><small>Low <i id="legend"></i> High</small></div>
+<p>Average pickups per observed day, by local hour. Blank cells have no observations.</p>
+<div style="overflow:auto"><div id="heat"></div></div><small id="point"></small></section>
+<div id="patterns">
+<section><div class="row"><h2>Which trips account for the most charges?</h2><button id="exportMix">Export trip mix ↓</button></div>
+<p id="scope"></p>
+<div id="legend2"><b>Share of trips</b><b>Share of charges</b></div>
+<div id="mix"></div><p id="insight"></p><small id="coverage"></small></section>
+<section><h2>How does the pickup rush shift?</h2>
+<p>Average pickups per observed date at each hour · full month comparison</p>
+<div style="overflow:auto"><svg id="curve" role="img" aria-label="Hourly pickup comparison by day type" viewBox="0 0 1040 260"></svg></div>
+<div class="row"><small id="compare"></small><small id="hover">Focus a point for its value</small></div>
+</section></div>
+<p><small>Source · NYC TLC yellow taxi records. Accepted trips only. Charges include applicable fees and exclude cash tips. Offline January 2024 snapshot.</small></p>
+</div></main>
+<script>
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US'),
+ usd=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),
+ dow=r=>(new Date(r.date+'T00:00:00Z').getUTCDay()+6)%7,
+ names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+ sum=(a,k)=>a.reduce((t,r)=>t+r[k],0), hh=h=>String(h).padStart(2,'0')+':00';
+let rows=[], selected=[], mode=0;
+function box(parent,cls,label,target){
+ const node=document.createElement('div');node.className=cls;node.title=label;
+ node.tabIndex=0;node.setAttribute('aria-label',label);
+ node.onfocus=node.onmouseenter=()=>el(target).textContent=label;
+ el(parent).append(node);return node;
+}
+function render(){
+ selected=rows.filter(r=>!mode||(mode===1?dow(r)<5:dow(r)>=5));
+ const n=selected.length;el('content').hidden=!n;el('csv').disabled=!n;
+ if(!n){el('status').textContent='No verified rows for this selection. Check the pipeline audit.';return}
+ drawMix();drawCurve();
+ const trips=sum(selected,'trips'), cost=sum(selected,'cents');
+ const hours=Array.from({length:24},(_,h)=>selected.reduce((s,r)=>s+(r.hours[h]||0),0));
+ const top=Math.max(...hours);
+ el('status').textContent=n+' observed days · '+fmt(Math.round(trips/n))+' trips per day on average';
+ el('cards').innerHTML=[['Accepted trips',fmt(trips)],['Passenger charges',usd(cost)],['Average charge',usd(cost/trips)],['Peak pickup hour',hh(hours.indexOf(top))]].map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('');
+ const k=el('metric').value, val=v=>k==='trips'?fmt(v)+' trips':usd(v);
+ const best=selected.reduce((a,b)=>a[k]>=b[k]?a:b);
+ el('peak').textContent='Highest day · '+best.date+'  /  '+val(best[k]);
+ el('bars').replaceChildren();el('detail').textContent='Day of month · Hover or focus a bar for its exact value.';
+ for(const r of selected){
+  const b=box('bars','bar',r.date+' · '+val(r[k]),'detail');
+  b.style.height=100*r[k]/Math.max(1,best[k])+'%';if(r===best)b.style.background='#edaa1e';
+  b.innerHTML='<span>'+r.date.slice(-2)+'</span>';
+ }
+ const cells=[];
+ names.forEach((name,i)=>{
+  const group=selected.filter(r=>dow(r)===i);if(!group.length)return;
+  hours.forEach((_,h)=>{
+   const a=group.filter(r=>r.hours[h]!=null);
+   cells.push([name,h,a.length?a.reduce((s,r)=>s+r.hours[h],0)/a.length:null]);
+  });
+ });
+ const max=Math.max(1,...cells.map(c=>c[2]||0));
+ el('heat').innerHTML='<span></span>'+hours.map((_,i)=>'<span>'+i+'</span>').join('');
+ for(const [day,h,v] of cells){
+  if(!h)el('heat').insertAdjacentHTML('beforeend','<b>'+day+'</b>');
+  const cell=box('heat','cell',day+' '+hh(h)+' · '+(v==null?'No data':fmt(Math.round(v))+' average pickups'),'point');
+  if(v!=null)cell.style.background='color-mix(in srgb,#00615e '+100*v/max+'%,#e6f4ef)';
+ }
+ el('point').textContent='Peak hour · '+hh(hours.indexOf(top))+' / '+fmt(top)+' trips ('+(100*top/trips).toFixed(2)+'%)';
+}
+const buttons=[...document.querySelectorAll('[aria-pressed]')];
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+el('metric').onchange=render;
+el('csv').onclick=()=>{
+ const csv=['date,trips,charges_usd',...selected.map(r=>[r.date,r.trips,(r.cents/100).toFixed(2)].join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='taxi-'+selected[0].date+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+let mix=[];
+const labels=['< 1 mi','1–<3 mi','3–<5 mi','5–<10 mi','10+ mi'];
+const percent=x=>(100*x).toFixed(1)+'%';
+function drawMix(){
+ const all=selected.flatMap(r=>r.bands),n=sum(all,'trips'),cost=sum(all,'cents');
+ const timed=sum(all,'timed');
+ mix=labels.map((label,i)=>{
+  const g=all.filter(r=>r.band===i),count=sum(g,'trips'),amount=sum(g,'cents'),valid=sum(g,'timed');
+  return {label,count,amount,valid,minutes:valid?(sum(g,'seconds')/60/valid).toFixed(1):null,
+          volume:count/n,value:cost?amount/cost:0};
+ });
+ el('scope').textContent=buttons[mode].textContent+' · '+selected.length+' days · '+fmt(n)+' trips';
+ const bar=x=>'<div class="share"><i style="width:'+x*85+'%"></i>'+percent(x)+'</div>';
+ el('mix').innerHTML='<div class="pair"><small>Distance</small><small>Share of total</small><small>Avg charge</small><small>Avg time</small></div>'+
+ mix.map(m=>'<div class="pair band"><b>'+m.label+'</b><div>'+bar(m.volume)+bar(m.value)+'</div><span>'+
+  (m.count?usd(m.amount/m.count):'—')+'</span><span>'+(m.minutes?m.minutes+' min':'—')+'</span></div>').join('');
+ const long=mix[4];
+ el('insight').textContent='Trips of 10 miles or more made up '+percent(long.volume)+' of pickups and '+percent(long.value)+' of charges.';
+ el('coverage').textContent='Duration averages exclude '+fmt(n-timed)+' trips over 3 hours. All accepted trips count toward charges and volume.';
+}
+el('exportMix').onclick=()=>{
+ const lines=mix.map(m=>[m.label,m.count,(m.amount/100).toFixed(2),m.valid,m.minutes].join(','));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['distance,trips,charges_usd,timed_trips,mean_minutes',...lines].join('\n')],{type:'text/csv'}));
+ a.download='trip-mix-'+mode+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function drawCurve(){
+ const groups=[rows.filter(r=>dow(r)<5),rows.filter(r=>dow(r)>=5)];
+ const series=groups.map(g=>Array.from({length:24},(_,h)=>{
+  const seen=g.filter(r=>r.hours[h]!=null);
+  return seen.length?seen.reduce((s,r)=>s+r.hours[h],0)/seen.length:null;
+ }));
+ const ceiling=Math.max(4000,Math.ceil(Math.max(...series.flat())/4000)*4000);
+ const x=i=>65+i*41,y=v=>218-v*190/ceiling;
+ let svg='',peaks=[];
+ for(let i=0;i<=4;i++){
+  const v=i*ceiling/4;
+  svg+='<path stroke="#dde8e5" d="M65 '+y(v)+'H1010"/><text x="52" text-anchor="end" y="'+(y(v)+4)+'">'+fmt(v)+'</text>';
+ }
+ series.forEach((a,j)=>{
+  const color=j?'#bf7200':'#117e78',name=j?'Weekend':'Weekday';
+  if(!a.some(v=>v!=null))return;
+  const best=a.indexOf(Math.max(...a.filter(v=>v!=null)));
+  peaks.push('<b style="color:'+color+'">'+name+' peak '+hh(best)+'</b>');
+  const path=a.map((v,i)=>v==null?'':(a[i-1]==null?'M':'L')+x(i)+' '+y(v)).join(' ');
+  svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" '+(j?'stroke-dasharray="7 4"':'')+'/>';
+  a.forEach((v,i)=>{
+   if(v==null)return;
+   const tip=name+' · '+hh(i)+' · '+fmt(Math.round(v))+' pickups';
+   svg+='<circle tabindex="0" aria-label="'+tip+'" cx="'+x(i)+'" cy="'+y(v)+'" r="'+(best===i?7:3.5)+'" fill="'+color+'"><title>'+tip+'</title></circle>';
+  });
+ });
+ for(let i=0;i<24;i++)svg+='<text x="'+x(i)+'" y="243" text-anchor="middle">'+i+'</text>';
+ el('curve').innerHTML=svg;el('compare').innerHTML=peaks.join(' &nbsp; / &nbsp; ');
+ el('curve').querySelectorAll('circle').forEach(c=>c.onfocus=c.onmouseenter=()=>el('hover').textContent=c.getAttribute('aria-label'));
+}
+Promise.resolve({ok:true,json:()=>[{"date":"2024-01-01","trips":75536,"cents":233882295,"hours":{"0":6201,"1":6687,"2":5486,"3":4379,"4":2875,"5":1338,"6":1341,"7":1228,"8":1094,"9":1354,"10":2137,"11":2782,"12":3504,"13":3638,"14":4083,"15":4361,"16":4105,"17":3686,"18":3542,"19":3151,"20":2719,"21":2357,"22":2088,"23":1400},"bands":[{"band":0,"cents":18458253,"timed":12846,"trips":12859,"seconds":3924659.0},{"band":1,"cents":65204039,"timed":33539,"trips":33581,"seconds":21570421.0},{"band":2,"cents":32658860,"timed":10967,"trips":10979,"seconds":12225362.0},{"band":3,"cents":41084660,"timed":9182,"trips":9194,"seconds":12400141.0},{"band":4,"cents":76476483,"timed":8909,"trips":8923,"seconds":18237521.0}]},{"date":"2024-01-02","trips":73011,"cents":225602341,"hours":{"0":904,"1":392,"2":232,"3":217,"4":257,"5":608,"6":1374,"7":2766,"8":3439,"9":3837,"10":4065,"11":4417,"12":4499,"13":4635,"14":5038,"15":5209,"16":5117,"17":5293,"18":5049,"19":4116,"20":3475,"21":3535,"22":2668,"23":1869},"bands":[{"band":0,"cents":21434919,"timed":15122,"trips":15133,"seconds":4999120.0},{"band":1,"cents":67519453,"timed":34126,"trips":34151,"seconds":23409042.0},{"band":2,"cents":22491467,"timed":7502,"trips":7507,"seconds":8694234.0},{"band":3,"cents":31920792,"timed":6742,"trips":6751,"seconds":9553071.0},{"band":4,"cents":82235710,"timed":9452,"trips":9469,"seconds":23442411.0}]},{"date":"2024-01-03","trips":79963,"cents":233867008,"hours":{"0":1159,"1":446,"2":273,"3":180,"4":228,"5":594,"6":1413,"7":2562,"8":3698,"9":4247,"10":4311,"11":4612,"12":4845,"13":5155,"14":5461,"15":5462,"16":5537,"17":5574,"18":5648,"19":4927,"20":4268,"21":3833,"22":3130,"23":2400},"bands":[{"band":0,"cents":25234272,"timed":17777,"trips":17782,"seconds":6082676.0},{"band":1,"cents":76410585,"timed":38285,"trips":38318,"seconds":26766677.0},{"band":2,"cents":24778851,"timed":8204,"trips":8209,"seconds":9685621.0},{"band":3,"cents":33221158,"timed":7017,"trips":7024,"seconds":10498919.0},{"band":4,"cents":74222142,"timed":8624,"trips":8630,"seconds":22811099.0}]},{"date":"2024-01-04","trips":100163,"cents":278109137,"hours":{"0":1100,"1":512,"2":318,"3":254,"4":228,"5":526,"6":1414,"7":2618,"8":3875,"9":4401,"10":4649,"11":4750,"12":5136,"13":5251,"14":5891,"15":6959,"16":7340,"17":8262,"18":8479,"19":6994,"20":6224,"21":6480,"22":5282,"23":3220},"bands":[{"band":0,"cents":30973105,"timed":21666,"trips":21672,"seconds":7535622.0},{"band":1,"cents":104166578,"timed":50469,"trips":50498,"seconds":37269454.0},{"band":2,"cents":36359885,"timed":11621,"trips":11633,"seconds":14589830.0},{"band":3,"cents":39508309,"timed":8443,"trips":8450,"seconds":13108578.0},{"band":4,"cents":67101260,"timed":7890,"trips":7910,"seconds":19694890.0}]},{"date":"2024-01-05","trips":100147,"cents":270185978,"hours":{"0":1745,"1":892,"2":490,"3":347,"4":221,"5":593,"6":1554,"7":2970,"8":4099,"9":4778,"10":5038,"11":5249,"12":5442,"13":5722,"14":6133,"15":6518,"16":6673,"17":7420,"18":7468,"19":6341,"20":5180,"21":5295,"22":5403,"23":4576},"bands":[{"band":0,"cents":31544527,"timed":22349,"trips":22361,"seconds":7485832.0},{"band":1,"cents":102112295,"timed":50548,"trips":50576,"seconds":35879874.0},{"band":2,"cents":36270981,"timed":11787,"trips":11797,"seconds":14431201.0},{"band":3,"cents":37810903,"timed":8143,"trips":8150,"seconds":12471878.0},{"band":4,"cents":62447272,"timed":7252,"trips":7263,"seconds":18020790.0}]},{"date":"2024-01-06","trips":93778,"cents":240392034,"hours":{"0":3568,"1":2673,"2":1794,"3":1157,"4":606,"5":387,"6":748,"7":1292,"8":2069,"9":3142,"10":3988,"11":4647,"12":5312,"13":5561,"14":5759,"15":6446,"16":6488,"17":6311,"18":6238,"19":5978,"20":4606,"21":4934,"22":5299,"23":4775},"bands":[{"band":0,"cents":29778140,"timed":22057,"trips":22073,"seconds":7203139.0},{"band":1,"cents":88694965,"timed":46611,"trips":46642,"seconds":31307510.0},{"band":2,"cents":33297392,"timed":11270,"trips":11287,"seconds":13039335.0},{"band":3,"cents":31709822,"timed":7085,"trips":7095,"seconds":9973665.0},{"band":4,"cents":56911715,"timed":6670,"trips":6681,"seconds":14784766.0}]},{"date":"2024-01-07","trips":65225,"cents":187252284,"hours":{"0":3733,"1":2611,"2":1799,"3":1058,"4":507,"5":362,"6":628,"7":839,"8":1412,"9":2075,"10":3094,"11":3971,"12":4115,"13":4234,"14":4281,"15":4475,"16":4585,"17":4147,"18":3964,"19":3500,"20":3164,"21":2844,"22":2327,"23":1500},"bands":[{"band":0,"cents":18519140,"timed":13835,"trips":13843,"seconds":3894420.0},{"band":1,"cents":55642538,"timed":30541,"trips":30567,"seconds":17871755.0},{"band":2,"cents":20770499,"timed":7332,"trips":7338,"seconds":7516337.0},{"band":3,"cents":27538753,"timed":5890,"trips":5894,"seconds":7392962.0},{"band":4,"cents":64781354,"timed":7577,"trips":7583,"seconds":14385140.0}]},{"date":"2024-01-08","trips":77741,"cents":220056752,"hours":{"0":916,"1":404,"2":200,"3":182,"4":219,"5":571,"6":1540,"7":3121,"8":3950,"9":4071,"10":4069,"11":4079,"12":4370,"13":4441,"14":4990,"15":5193,"16":5080,"17":5789,"18":6704,"19":5023,"20":4049,"21":3645,"22":2718,"23":2417},"bands":[{"band":0,"cents":24474983,"timed":17448,"trips":17463,"seconds":5694934.0},{"band":1,"cents":76614210,"timed":38407,"trips":38424,"seconds":26234514.0},{"band":2,"cents":23601346,"timed":7784,"trips":7790,"seconds":9154149.0},{"band":3,"cents":31604615,"timed":6578,"trips":6586,"seconds":9828646.0},{"band":4,"cents":63761598,"timed":7466,"trips":7478,"seconds":18704351.0}]},{"date":"2024-01-09","trips":90348,"cents":232404843,"hours":{"0":965,"1":474,"2":222,"3":157,"4":224,"5":581,"6":1471,"7":3397,"8":4609,"9":4709,"10":4708,"11":5388,"12":5083,"13":5336,"14":6183,"15":6397,"16":5987,"17":7459,"18":7486,"19":5448,"20":4450,"21":4776,"22":3389,"23":1449},"bands":[{"band":0,"cents":34614209,"timed":24250,"trips":24256,"seconds":8769251.0},{"band":1,"cents":93272971,"timed":45433,"trips":45449,"seconds":34250310.0},{"band":2,"cents":27096605,"timed":8752,"trips":8756,"seconds":11136484.0},{"band":3,"cents":28730155,"timed":6102,"trips":6104,"seconds":10005995.0},{"band":4,"cents":48690903,"timed":5775,"trips":5783,"seconds":15602722.0}]},{"date":"2024-01-10","trips":92529,"cents":252867803,"hours":{"0":757,"1":389,"2":305,"3":273,"4":266,"5":607,"6":1455,"7":3408,"8":4791,"9":4613,"10":4543,"11":4800,"12":5112,"13":5496,"14":5937,"15":6045,"16":5822,"17":6866,"18":7046,"19":6011,"20":5650,"21":5486,"22":4180,"23":2671},"bands":[{"band":0,"cents":30570406,"timed":21283,"trips":21290,"seconds":7448980.0},{"band":1,"cents":96628586,"timed":47153,"trips":47171,"seconds":34409590.0},{"band":2,"cents":29045635,"timed":9389,"trips":9391,"seconds":11480789.0},{"band":3,"cents":36767341,"timed":7581,"trips":7587,"seconds":11480357.0},{"band":4,"cents":59855835,"timed":7081,"trips":7090,"seconds":17147379.0}]},{"date":"2024-01-11","trips":102093,"cents":287879126,"hours":{"0":1333,"1":675,"2":387,"3":273,"4":296,"5":603,"6":1498,"7":3417,"8":4928,"9":4973,"10":4842,"11":5159,"12":5511,"13":5566,"14":6064,"15":6313,"16":6260,"17":7407,"18":7746,"19":7074,"20":6114,"21":6286,"22":5358,"23":4010},"bands":[{"band":0,"cents":33449334,"timed":23066,"trips":23078,"seconds":8433567.0},{"band":1,"cents":107399244,"timed":51344,"trips":51367,"seconds":39179354.0},{"band":2,"cents":34353363,"timed":10816,"trips":10822,"seconds":13992487.0},{"band":3,"cents":42231220,"timed":8627,"trips":8629,"seconds":14041904.0},{"band":4,"cents":70445965,"timed":8182,"trips":8197,"seconds":21640229.0}]},{"date":"2024-01-12","trips":100527,"cents":282963903,"hours":{"0":2120,"1":1179,"2":625,"3":400,"4":390,"5":635,"6":1424,"7":3028,"8":4001,"9":4280,"10":4692,"11":4880,"12":5075,"13":5407,"14":6226,"15":6414,"16":6343,"17":6648,"18":6800,"19":6747,"20":5288,"21":5401,"22":6546,"23":5978},"bands":[{"band":0,"cents":33303317,"timed":23315,"trips":23328,"seconds":8090774.0},{"band":1,"cents":102775767,"timed":49969,"trips":49994,"seconds":37090068.0},{"band":2,"cents":33180559,"timed":10604,"trips":10610,"seconds":13427417.0},{"band":3,"cents":39593260,"timed":8018,"trips":8026,"seconds":13171816.0},{"band":4,"cents":74111000,"timed":8554,"trips":8569,"seconds":23529142.0}]},{"date":"2024-01-13","trips":101611,"cents":262252403,"hours":{"0":4551,"1":3211,"2":2434,"3":1315,"4":645,"5":399,"6":660,"7":1062,"8":1838,"9":2819,"10":3618,"11":4573,"12":6227,"13":5730,"14":5698,"15":6201,"16":6774,"17":7049,"18":7276,"19":6642,"20":5457,"21":5529,"22":5940,"23":5963},"bands":[{"band":0,"cents":32747661,"timed":23758,"trips":23779,"seconds":8150145.0},{"band":1,"cents":101517734,"timed":51421,"trips":51457,"seconds":36893577.0},{"band":2,"cents":37640898,"timed":12349,"trips":12363,"seconds":15060975.0},{"band":3,"cents":34766748,"timed":7528,"trips":7534,"seconds":11319804.0},{"band":4,"cents":55579362,"timed":6474,"trips":6478,"seconds":14684149.0}]},{"date":"2024-01-14","trips":91086,"cents":242050426,"hours":{"0":5020,"1":3853,"2":2755,"3":1895,"4":965,"5":389,"6":596,"7":1073,"8":1826,"9":2789,"10":4039,"11":4698,"12":5364,"13":5708,"14":5680,"15":5399,"16":6043,"17":5998,"18":5742,"19":5021,"20":4317,"21":4177,"22":3865,"23":3874},"bands":[{"band":0,"cents":26625300,"timed":19714,"trips":19724,"seconds":6221346.0},{"band":1,"cents":86224330,"timed":45367,"trips":45404,"seconds":29656437.0},{"band":2,"cents":32346670,"timed":11061,"trips":11069,"seconds":12257020.0},{"band":3,"cents":35035023,"timed":7606,"trips":7615,"seconds":10366995.0},{"band":4,"cents":61819103,"timed":7264,"trips":7274,"seconds":15114148.0}]},{"date":"2024-01-15","trips":74800,"cents":214271819,"hours":{"0":2162,"1":1041,"2":712,"3":411,"4":335,"5":450,"6":873,"7":1326,"8":2364,"9":3015,"10":3755,"11":4493,"12":4913,"13":5359,"14":5792,"15":5635,"16":5552,"17":5577,"18":5080,"19":4410,"20":3658,"21":3254,"22":2671,"23":1962},"bands":[{"band":0,"cents":22499828,"timed":16836,"trips":16846,"seconds":5193598.0},{"band":1,"cents":68238843,"timed":36241,"trips":36259,"seconds":23436646.0},{"band":2,"cents":21277516,"timed":7247,"trips":7254,"seconds":8133360.0},{"band":3,"cents":29046078,"timed":5933,"trips":5935,"seconds":8250437.0},{"band":4,"cents":73209554,"timed":8499,"trips":8506,"seconds":19267550.0}]},{"date":"2024-01-16","trips":90237,"cents":260274195,"hours":{"0":1210,"1":663,"2":301,"3":191,"4":239,"5":631,"6":1608,"7":3305,"8":4515,"9":4423,"10":4546,"11":4515,"12":4775,"13":5239,"14":5732,"15":5933,"16":6096,"17":6598,"18":6768,"19":5594,"20":5194,"21":5594,"22":4126,"23":2441},"bands":[{"band":0,"cents":34112673,"timed":22453,"trips":22459,"seconds":9202151.0},{"band":1,"cents":94552625,"timed":44144,"trips":44171,"seconds":35439916.0},{"band":2,"cents":27101871,"timed":8573,"trips":8579,"seconds":10949852.0},{"band":3,"cents":33292706,"timed":6850,"trips":6853,"seconds":10470649.0},{"band":4,"cents":71214320,"timed":8158,"trips":8175,"seconds":20528821.0}]},{"date":"2024-01-17","trips":106484,"cents":292996088,"hours":{"0":1453,"1":676,"2":341,"3":222,"4":253,"5":700,"6":1793,"7":4114,"8":5566,"9":5533,"10":5236,"11":5499,"12":5711,"13":5606,"14":6116,"15":6733,"16":6786,"17":8007,"18":8710,"19":7026,"20":6284,"21":6300,"22":5092,"23":2727},"bands":[{"band":0,"cents":39613534,"timed":26719,"trips":26728,"seconds":10257994.0},{"band":1,"cents":112987042,"timed":53315,"trips":53343,"seconds":41941415.0},{"band":2,"cents":33583612,"timed":10490,"trips":10499,"seconds":13993863.0},{"band":3,"cents":40105241,"timed":8158,"trips":8166,"seconds":13539997.0},{"band":4,"cents":66706659,"timed":7737,"trips":7748,"seconds":20847365.0}]},{"date":"2024-01-18","trips":107003,"cents":290880026,"hours":{"0":1362,"1":614,"2":351,"3":223,"4":237,"5":605,"6":1685,"7":3796,"8":5327,"9":5238,"10":5249,"11":5307,"12":5538,"13":5680,"14":6161,"15":6512,"16":6512,"17":7598,"18":8434,"19":7261,"20":6574,"21":6641,"22":6054,"23":4044},"bands":[{"band":0,"cents":37860050,"timed":25890,"trips":25897,"seconds":9751669.0},{"band":1,"cents":114838223,"timed":54418,"trips":54439,"seconds":42636217.0},{"band":2,"cents":34913063,"timed":10976,"trips":10982,"seconds":14490809.0},{"band":3,"cents":41294068,"timed":8426,"trips":8433,"seconds":14150118.0},{"band":4,"cents":61974622,"timed":7242,"trips":7252,"seconds":19324027.0}]},{"date":"2024-01-19","trips":93075,"cents":245517394,"hours":{"0":2000,"1":1197,"2":648,"3":414,"4":337,"5":571,"6":1326,"7":2936,"8":4160,"9":4219,"10":4329,"11":4384,"12":4732,"13":4874,"14":5524,"15":5601,"16":5799,"17":6437,"18":6944,"19":6245,"20":4961,"21":5147,"22":5309,"23":4981},"bands":[{"band":0,"cents":33192494,"timed":23297,"trips":23306,"seconds":8086638.0},{"band":1,"cents":95908519,"timed":47057,"trips":47088,"seconds":34278155.0},{"band":2,"cents":29555921,"timed":9518,"trips":9524,"seconds":11890082.0},{"band":3,"cents":31885244,"timed":6738,"trips":6747,"seconds":10291362.0},{"band":4,"cents":54975216,"timed":6403,"trips":6410,"seconds":15988508.0}]},{"date":"2024-01-20","trips":104628,"cents":254914819,"hours":{"0":4791,"1":3650,"2":2424,"3":1492,"4":755,"5":310,"6":689,"7":1049,"8":1896,"9":3146,"10":4164,"11":4870,"12":5691,"13":5921,"14":6076,"15":6479,"16":7212,"17":6823,"18":6748,"19":7103,"20":5598,"21":5264,"22":5993,"23":6484},"bands":[{"band":0,"cents":35219857,"timed":26205,"trips":26222,"seconds":8777673.0},{"band":1,"cents":103558335,"timed":53237,"trips":53272,"seconds":37418770.0},{"band":2,"cents":37646675,"timed":12512,"trips":12519,"seconds":15207858.0},{"band":3,"cents":31230008,"timed":7043,"trips":7051,"seconds":10555539.0},{"band":4,"cents":47259944,"timed":5555,"trips":5564,"seconds":12044865.0}]},{"date":"2024-01-21","trips":81268,"cents":222619856,"hours":{"0":4906,"1":3938,"2":3271,"3":1758,"4":830,"5":395,"6":594,"7":920,"8":1455,"9":2546,"10":3739,"11":4644,"12":5365,"13":5216,"14":5535,"15":5445,"16":5375,"17":5428,"18":5018,"19":3879,"20":3415,"21":3433,"22":2473,"23":1690},"bands":[{"band":0,"cents":23853127,"timed":17985,"trips":17995,"seconds":5297438.0},{"band":1,"cents":72351782,"timed":38966,"trips":38994,"seconds":24191883.0},{"band":2,"cents":27136715,"timed":9376,"trips":9384,"seconds":10144909.0},{"band":3,"cents":33533539,"timed":7191,"trips":7192,"seconds":9667300.0},{"band":4,"cents":65744693,"timed":7693,"trips":7703,"seconds":15789601.0}]},{"date":"2024-01-22","trips":83091,"cents":234114466,"hours":{"0":986,"1":402,"2":245,"3":167,"4":233,"5":555,"6":1565,"7":3333,"8":4744,"9":4848,"10":4375,"11":4343,"12":4676,"13":4714,"14":5470,"15":5547,"16":5558,"17":6166,"18":6165,"19":5163,"20":4814,"21":4380,"22":2764,"23":1878},"bands":[{"band":0,"cents":27616015,"timed":19382,"trips":19392,"seconds":6709121.0},{"band":1,"cents":83824963,"timed":41219,"trips":41237,"seconds":29888598.0},{"band":2,"cents":24599840,"timed":8030,"trips":8035,"seconds":9904116.0},{"band":3,"cents":32857854,"timed":6779,"trips":6786,"seconds":10415905.0},{"band":4,"cents":65215794,"timed":7629,"trips":7641,"seconds":19023484.0}]},{"date":"2024-01-23","trips":97014,"cents":261327265,"hours":{"0":1410,"1":482,"2":221,"3":166,"4":198,"5":535,"6":1525,"7":3472,"8":4802,"9":5120,"10":5159,"11":5656,"12":5624,"13":5460,"14":5895,"15":5994,"16":5940,"17":6895,"18":7195,"19":6040,"20":5726,"21":5998,"22":4614,"23":2887},"bands":[{"band":0,"cents":33971677,"timed":23180,"trips":23191,"seconds":9020660.0},{"band":1,"cents":105731758,"timed":49895,"trips":49923,"seconds":39640694.0},{"band":2,"cents":32240056,"timed":10134,"trips":10143,"seconds":13420480.0},{"band":3,"cents":36672465,"timed":7551,"trips":7555,"seconds":12571643.0},{"band":4,"cents":52711309,"timed":6193,"trips":6202,"seconds":16144373.0}]},{"date":"2024-01-24","trips":102452,"cents":276719665,"hours":{"0":1771,"1":553,"2":348,"3":201,"4":219,"5":581,"6":1499,"7":3773,"8":5043,"9":5037,"10":4755,"11":5012,"12":5688,"13":5685,"14":6277,"15":6404,"16":6325,"17":7300,"18":7789,"19":6909,"20":6342,"21":6043,"22":5464,"23":3434},"bands":[{"band":0,"cents":36136802,"timed":24533,"trips":24545,"seconds":9562643.0},{"band":1,"cents":112757035,"timed":52908,"trips":52941,"seconds":42369986.0},{"band":2,"cents":34048068,"timed":10632,"trips":10637,"seconds":14230150.0},{"band":3,"cents":38390372,"timed":7840,"trips":7848,"seconds":13380847.0},{"band":4,"cents":55387388,"timed":6468,"trips":6481,"seconds":17830156.0}]},{"date":"2024-01-25","trips":107010,"cents":297226932,"hours":{"0":1605,"1":699,"2":345,"3":254,"4":256,"5":697,"6":1678,"7":3816,"8":5538,"9":5469,"10":4983,"11":4953,"12":5292,"13":5509,"14":6140,"15":6396,"16":6272,"17":7375,"18":8311,"19":6899,"20":6507,"21":6942,"22":6620,"23":4454},"bands":[{"band":0,"cents":36414096,"timed":24630,"trips":24639,"seconds":9531059.0},{"band":1,"cents":116679414,"timed":54632,"trips":54658,"seconds":43788302.0},{"band":2,"cents":36703154,"timed":11479,"trips":11484,"seconds":15254362.0},{"band":3,"cents":42813284,"timed":8673,"trips":8678,"seconds":14717212.0},{"band":4,"cents":64616984,"timed":7540,"trips":7551,"seconds":20863605.0}]},{"date":"2024-01-26","trips":102672,"cents":279045918,"hours":{"0":2570,"1":1332,"2":754,"3":489,"4":417,"5":661,"6":1675,"7":3621,"8":4597,"9":4524,"10":5049,"11":4812,"12":5176,"13":5598,"14":6191,"15":6319,"16":6149,"17":6737,"18":6960,"19":6591,"20":5206,"21":5546,"22":6139,"23":5559},"bands":[{"band":0,"cents":34956702,"timed":24208,"trips":24219,"seconds":8710703.0},{"band":1,"cents":108272223,"timed":52253,"trips":52281,"seconds":39798271.0},{"band":2,"cents":34561141,"timed":10939,"trips":10948,"seconds":14396143.0},{"band":3,"cents":38356114,"timed":7899,"trips":7906,"seconds":13180356.0},{"band":4,"cents":62899738,"timed":7305,"trips":7318,"seconds":20138148.0}]},{"date":"2024-01-27","trips":107233,"cents":268907877,"hours":{"0":4916,"1":4209,"2":3219,"3":1850,"4":1014,"5":433,"6":670,"7":1108,"8":2049,"9":3149,"10":4242,"11":5006,"12":5823,"13":6064,"14":6036,"15":5998,"16":6493,"17":6368,"18":6780,"19":6329,"20":5211,"21":6542,"22":6886,"23":6838},"bands":[{"band":0,"cents":32082904,"timed":23453,"trips":23464,"seconds":8244948.0},{"band":1,"cents":112829059,"timed":56440,"trips":56476,"seconds":41736233.0},{"band":2,"cents":43974989,"timed":14111,"trips":14131,"seconds":18169525.0},{"band":3,"cents":36013504,"timed":8001,"trips":8009,"seconds":12727772.0},{"band":4,"cents":44007421,"timed":5143,"trips":5153,"seconds":12058732.0}]},{"date":"2024-01-28","trips":89152,"cents":238763059,"hours":{"0":6153,"1":5211,"2":3685,"3":2499,"4":1372,"5":409,"6":657,"7":1191,"8":1682,"9":2725,"10":4009,"11":4979,"12":5811,"13":6578,"14":6239,"15":5657,"16":5248,"17":5152,"18":4768,"19":3643,"20":3685,"21":3334,"22":2731,"23":1734},"bands":[{"band":0,"cents":26930299,"timed":20192,"trips":20206,"seconds":6287668.0},{"band":1,"cents":81226084,"timed":43054,"trips":43081,"seconds":27985856.0},{"band":2,"cents":31136518,"timed":10628,"trips":10635,"seconds":12026231.0},{"band":3,"cents":36291987,"timed":7812,"trips":7817,"seconds":11036425.0},{"band":4,"cents":63178171,"timed":7404,"trips":7413,"seconds":15910847.0}]},{"date":"2024-01-29","trips":82131,"cents":231775482,"hours":{"0":1058,"1":489,"2":246,"3":200,"4":239,"5":598,"6":1412,"7":3172,"8":4265,"9":4394,"10":4270,"11":4365,"12":4755,"13":4960,"14":5424,"15":5630,"16":5438,"17":6102,"18":6213,"19":5168,"20":4701,"21":4055,"22":3039,"23":1938},"bands":[{"band":0,"cents":27239226,"timed":19194,"trips":19209,"seconds":6567908.0},{"band":1,"cents":82277687,"timed":40552,"trips":40567,"seconds":29061342.0},{"band":2,"cents":24158695,"timed":7896,"trips":7900,"seconds":9612318.0},{"band":3,"cents":34149958,"timed":6990,"trips":6993,"seconds":10828579.0},{"band":4,"cents":63949916,"timed":7452,"trips":7462,"seconds":18583386.0}]},{"date":"2024-01-30","trips":98547,"cents":262080680,"hours":{"0":1584,"1":455,"2":242,"3":148,"4":186,"5":570,"6":1528,"7":3564,"8":4830,"9":4942,"10":4932,"11":4887,"12":5222,"13":5405,"14":6018,"15":6200,"16":5945,"17":6889,"18":7616,"19":7095,"20":6509,"21":6475,"22":4799,"23":2506},"bands":[{"band":0,"cents":35213270,"timed":24190,"trips":24199,"seconds":9075509.0},{"band":1,"cents":106180895,"timed":50664,"trips":50690,"seconds":38998421.0},{"band":2,"cents":31081287,"timed":9815,"trips":9821,"seconds":12774250.0},{"band":3,"cents":37432031,"timed":7701,"trips":7708,"seconds":12793566.0},{"band":4,"cents":52173197,"timed":6122,"trips":6129,"seconds":15800630.0}]},{"date":"2024-01-31","trips":99424,"cents":266687597,"hours":{"0":1232,"1":478,"2":300,"3":175,"4":237,"5":600,"6":1522,"7":3592,"8":5041,"9":5202,"10":4841,"11":5017,"12":5521,"13":5605,"14":5974,"15":6125,"16":6112,"17":6944,"18":7592,"19":6479,"20":6209,"21":6385,"22":5274,"23":2967},"bands":[{"band":0,"cents":35102446,"timed":23863,"trips":23869,"seconds":9237952.0},{"band":1,"cents":108771224,"timed":51404,"trips":51436,"seconds":40435190.0},{"band":2,"cents":32306515,"timed":10166,"trips":10176,"seconds":13300584.0},{"band":3,"cents":37272256,"timed":7678,"trips":7685,"seconds":12613640.0},{"band":4,"cents":53235156,"timed":6249,"trips":6258,"seconds":16126145.0}]}]}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+ rows=data;if(rows.length)el('month').textContent=rows[0].date+'  –  '+rows.at(-1).date;
+ render();
+}).catch(()=>el('status').textContent='Reporting unavailable. Check PostgreSQL and reload.');
+</script></html>

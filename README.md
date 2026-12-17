@@ -21,6 +21,20 @@ The busiest pickup hour shifted two hours earlier on weekends. Daily volume diff
 
 After replay, run `docker compose up -d --no-deps dashboard` and open [localhost:8090](http://127.0.0.1:8090/). A separate reporting database reads the published warehouse aggregates through PostgreSQL foreign tables. Switch metrics, compare weekdays with weekends and export your selection without copying raw records.
 
+## Trip mix and hourly patterns
+
+[Offline dashboard](docs/taxi-explorer.html) · [Parquet export](docs/trip_mix.parquet) · [Feature definitions and DuckDB queries](docs/explorer.md#trip-mix-and-hourly-comparison)
+
+Download the HTML file from GitHub and open it locally. Its January data is embedded. The live dashboard reads from PostgreSQL when the page loads.
+
+![Trip and charge shares by distance, plus weekday and weekend pickup curves](docs/patterns.png)
+
+- **Trip length** — 226,294 trips of at least 10 miles accounted for 7.9% of pickups and 24.7% of passenger charges. They averaged $85.59 per trip. The most frequent band, 1 to under 3 miles, averaged $20.25.
+- **Timing** — midnight to 1 AM averaged 4,705 pickups per weekend date versus 1,635 on weekdays. At 8 AM the pattern reversed, with 1,778 versus 4,316. Dates follow the pickup timestamp, so early Saturday includes trips after Friday night.
+- **Duration** — weekday trips averaged 15.39 minutes versus 13.69 on weekends after excluding 1,944 durations over three hours. Differences in routes and trip length could explain part of the gap.
+
+These are January observations. Charges do not measure profit, and pickup counts cannot tell us how many people failed to find a taxi.
+
 ## Architecture
 
 ```mermaid
