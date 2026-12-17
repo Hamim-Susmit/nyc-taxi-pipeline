@@ -1,4 +1,18 @@
-# NYC Yellow Taxi Pipeline and Demand Analytics
+# NYC Taxi Intelligence Platform
+
+Explore 39.7 million accepted yellow taxi trips across all 12 months of 2024. Compare 263 zones, review holiday and weather patterns, and evaluate next-day demand forecasts against a prior-week baseline.
+
+[Annual build and field guide](annual/README.md) · [Power BI project](docs/PowerBI.zip) · [Forecast view](docs/forecast.png) · [January dashboard](docs/explorer.md)
+
+![2024 taxi zone map and ranked demand](docs/zones.png)
+
+## Forecast evaluation
+
+On the 31 December holdout dates, Extra Trees reduced mean absolute error by 48.6% relative to repeating the same weekday one week earlier. The model used prior observed demand, calendar features and a fixed November training cutoff. The [technical guide](annual/README.md) explains what this test can establish.
+
+![December holdout, daily counts and unusual days](docs/forecast.png)
+
+## January engineering replay
 
 Replay a published NYC Taxi and Limousine Commission month with Airflow, PostgreSQL and Docker Compose. The loader streams Parquet into a temporary file and copies seven columns in 50,000-row batches. A final audit compares each daily and hourly group against staged trips and checks the source identity.
 

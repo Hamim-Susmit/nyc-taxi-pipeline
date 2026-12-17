@@ -3,6 +3,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '27 10 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -38,6 +40,8 @@ jobs:
           python -m playwright install chromium
           python browser.py
       - run: python -u powerbi.py
+      - name: Check report health and forecast error
+        run: python monitor.py >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,3 +52,4 @@ jobs:
             annual/zones.png
             annual/forecast.png
             annual/target/run_results.json
+            annual/health.json
