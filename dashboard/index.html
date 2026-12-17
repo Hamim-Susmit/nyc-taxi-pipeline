@@ -141,7 +141,7 @@ function drawMix(){
 }
 el('exportMix').onclick=()=>{
  const lines=mix.map(m=>[m.label,m.count,(m.amount/100).toFixed(2),m.valid,m.minutes].join(','));
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['distance,trips,charges_usd,timed_trips,mean_minutes',...lines].join('\\n')],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['distance,trips,charges_usd,timed_trips,mean_minutes',...lines].join('\n')],{type:'text/csv'}));
  a.download='trip-mix-'+mode+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 function drawCurve(){
