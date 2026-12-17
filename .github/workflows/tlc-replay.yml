@@ -1,0 +1,67 @@
+name: TLC replay
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tlc-replay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  airflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TAXI_MONTH: '2024-01'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize isolated warehouse
+        run: |
+          mkdir -p airflow/logs
+          sudo chown 50000:0 airflow/logs
+          docker compose build airflow-init
+          docker compose up -d postgres
+          docker compose run --rm warehouse-init
+          docker compose run --rm --no-deps airflow-init
+      - name: Execute DAG and reconcile the source
+        run: |
+          docker compose run --rm --no-deps airflow-scheduler dags test nyc_taxi_pipeline 2024-02-01
+          docker compose run --rm --no-deps --entrypoint python airflow-scheduler /opt/airflow/scripts/audit_snapshot.py | tee report.json
+          python -c 'import json; r=json.load(open("report.json")); assert r["days"] == 31 and r["hours"] == 744 and r["month"] == "2024-01-01"'
+          diff -u <(jq -S . docs/january-2024.json) <(jq -S . report.json)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify foreign tables, dashboard and filtered exports
+        run: |
+          docker compose exec -T postgres psql -U airflow -d taxi_analytics -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          UPDATE taxi_lineage SET source_sha256='stale' WHERE layer='facts';
+          DO $check$ BEGIN
+            IF EXISTS (SELECT FROM published_days) THEN
+              RAISE EXCEPTION 'Stale records visible';
+            END IF;
+          END $check$;
+          ROLLBACK;
+          SQL
+          docker compose exec -T postgres psql -U taxi_dashboard -d taxi_reporting -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM taxi_days'
+          docker compose up -d --no-deps dashboard
+          python -m pip install playwright==1.51.0 duckdb==1.3.2
+          python -m playwright install chromium
+          curl --retry 3 --retry-connrefused --fail http://127.0.0.1:8090/days -o days.json
+          curl -fsSL --retry 3 --max-time 150 https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-01.parquet -o trips.parquet
+          python dashboard/verify_mix.py
+          python dashboard/check.py
+      - if: failure()
+        run: docker compose logs --tail=40 dashboard postgres
+      - uses: actions/upload-artifact@v4
+        with:
+          name: january-2024
+          path: |
+            report.json
+            demand.png
+            trip_mix.parquet
+            taxi-explorer.html
+            patterns.png
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+version: 2
+models:
+  - name: daily
+    columns:
+      - name: service_date
+        tests: [not_null, unique]
+      - name: trips
+        tests: [not_null]
+  - name: zones
+    columns:
+      - name: zone_id
+        tests: [not_null]

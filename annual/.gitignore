@@ -1,0 +1,13 @@
+warehouse/
+source-*.parquet
+weather.csv.gz
+zones.zip
+logs/
+target/
+annual.duckdb*
+public/
+PowerBI/
+PowerBI.zip
+health.json
+forecast.png
+zones.png

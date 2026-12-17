@@ -1,3 +1,5 @@
-psycopg2-binary
-pandas
-requests
+psycopg2-binary==2.9.10
+pandas==2.1.4
+requests==2.32.5
+pyarrow==16.1.0
+numpy==1.26.4

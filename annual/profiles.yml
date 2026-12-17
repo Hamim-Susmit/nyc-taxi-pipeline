@@ -1,0 +1,7 @@
+taxi:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: annual.duckdb
+      threads: 2

@@ -1,0 +1,6 @@
+name: taxi
+version: 1.0.0
+profile: taxi
+models:
+  taxi:
+    +materialized: table
