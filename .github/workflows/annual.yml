@@ -1,0 +1,31 @@
+name: Annual intelligence
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: annual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  annual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: annual
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt && pip check
+      - uses: actions/cache@v4
+        with:
+          path: annual/warehouse
+          key: monthly-2024-${{ hashFiles('annual/ingest.py') }}
+      - run: |
+          python -u ingest.py
+          head -2 weather.csv
+          unzip -l zones.zip
