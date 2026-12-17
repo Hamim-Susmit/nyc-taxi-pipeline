@@ -8,8 +8,11 @@ def run_ingest():
     file_path = "/opt/airflow/data/yellow_tripdata_2024-01.parquet"
 
     print("Downloading dataset...")
-    r = requests.get(url)
-    open(file_path, "wb").write(r.content)
+    r = requests.get(url, timeout=120)
+    r.raise_for_status()
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    with open(file_path, "wb") as output:
+        output.write(r.content)
 
     df = pd.read_parquet(file_path)
     conn = psycopg2.connect(
