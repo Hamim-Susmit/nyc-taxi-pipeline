@@ -2,7 +2,7 @@
 
 Explore 39.7 million accepted yellow taxi trips across all 12 months of 2024. Compare 263 zones, review holiday and weather patterns, and evaluate next-day demand forecasts against a prior-week baseline.
 
-[Annual build and field guide](annual/README.md) · [Power BI project](docs/PowerBI.zip) · [Forecast view](docs/forecast.png) · [January dashboard](docs/explorer.md)
+[Open the public dashboard](https://nyc-taxi-intelligence-2024.ishan-ahmed.chatgpt.site) · [Annual build and field guide](annual/README.md) · [Power BI project](docs/PowerBI.zip) · [Forecast view](docs/forecast.png) · [January dashboard](docs/explorer.md)
 
 ![2024 taxi zone map and ranked demand](docs/zones.png)
 

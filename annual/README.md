@@ -24,7 +24,7 @@ flowchart TD
   H --> J[Chromium and health checks]
 ```
 
-This annual analytical path complements the January Airflow and PostgreSQL replay. It does not replace that warehouse or pretend one month is twelve. The private cloud site serves exported aggregates. Neither Airflow nor a live database runs on the website.
+This annual analytical path complements the January Airflow and PostgreSQL replay. It does not replace that warehouse or pretend one month is twelve. The [public dashboard](https://nyc-taxi-intelligence-2024.ishan-ahmed.chatgpt.site) reads verified aggregates from a Cloudflare D1 database through a read-only Worker. Airflow runs separately in the January replay. Public visitors have no warehouse credentials or direct access to trip rows.
 
 ## Rebuild
 
@@ -53,7 +53,13 @@ Open http://127.0.0.1:8091. Compare pickup and drop-off rankings, select JFK Air
 
 Each input becomes one date-by-origin-by-destination Parquet partition. Only validated, complete months replace prior files. A second run reuses existing files. Use `python ingest.py --month 2024-02 --refresh` to replace February, then rebuild dbt and downstream outputs. Use `--refresh` without a month for a source revision audit. The annual models intentionally query 2024. To extend coverage, update the model date bounds, calendar, weather coverage, test expectations and validation windows together.
 
-The workflow runs on PRs, manual dispatch and Monday at 10:27 UTC once present on the default branch. It validates cached historical data, not live service uptime. Check the Actions summary for failed gates, then inspect the failing step and artifact. On a digest mismatch, inspect the TLC revision before changing reference-sources.csv. For stale caches, rebuild from a clean workspace and version the cache key. When NOAA or Microsoft schema endpoints are unavailable, retry the failed run. Do not publish incomplete results. Redeploy the validated public directory explicitly after review. CI does not overwrite the private deployment.
+The workflow runs on PRs, manual dispatch and Monday at 10:27 UTC once present on the default branch. A change to annual code on main also runs validation and publication. Check the Actions summary for failed gates, then inspect the failing step and artifact. On a digest mismatch, inspect the TLC revision before changing reference-sources.csv. For stale caches, rebuild from a clean workspace and version the cache key. When NOAA or Microsoft schema endpoints are unavailable, retry the failed run. Do not publish incomplete results. Only a successful default-branch run publishes data. The publish job writes a single aggregate snapshot on the taxi-published branch. PR jobs have no publishing permissions. A new version of the user interface still requires a separate deployment.
+
+## Public service and monitoring
+
+The [health endpoint](https://nyc-taxi-intelligence-2024.ishan-ahmed.chatgpt.site/health.json) returns the Actions run ID and last source check and sync times in Unix milliseconds. The Worker checks the fixed public snapshot source on a read after an hour has elapsed. The daily anonymous browser check also triggers a read. The Worker retains the previous database record if the source cannot be validated and uses a bundled January–December 2024 snapshot if the database is unavailable. The browser check rejects fallback responses, checks both desktop and mobile widths, and verifies CSV coverage. Scheduled checks also require a successful source run less than nine days old. Regular checks run at 13:13 UTC. Review Actions failures for incidents. This is periodic monitoring, not a continuous uptime guarantee.
+
+The cloud reporting layer refreshes a historical 2024 analysis. Adding a new year requires the calendar and input changes above. It does not track live taxi positions. Source for the request handler and database schema is under cloud/. The deployment packages the HTML and four validated initial files as fallback constants. No credentials are stored in them.
 
 ## Data contract and validation
 
@@ -65,7 +71,7 @@ The workflow runs on PRs, manual dispatch and Monday at 10:27 UTC once present o
 
 ## Power BI Desktop
 
-Extract the full ZIP on Windows. Open Taxi.pbip in a current Power BI Desktop with project and enhanced report support enabled. Keep the report and semantic-model folders together. Refresh to populate the embedded CSV import. Check 39,712,988 pickups, $1,137,627,848 in rounded charges and $28.65 per trip. Report cards, daily line chart and day-type comparisons use four DAX measures. The build checks Microsoft JSON schemas for the project, definition files, report, pages and six visuals. The semantic model and rendering require Desktop verification. Regenerate the archive after data changes with `python powerbi.py`. The embedded extract does not update from the live site.
+Extract the full ZIP on Windows. Open Taxi.pbip in a current Power BI Desktop with project and enhanced report support enabled. Keep the report and semantic-model folders together. Refresh to populate the embedded CSV import. Check 39,712,988 pickups, $1,137,627,848 in rounded charges and $28.65 per trip. Report cards, daily line chart and day-type comparisons use four DAX measures. The build checks Microsoft JSON schemas for the project, definition files, report, pages and six visuals. The release check also decodes the Power Query payload, matches it to the daily CSV and checks every visual binding against the semantic model. Verify refresh, measure evaluation and rendering in Power BI Desktop before claiming Desktop support. Regenerate the archive after data changes with `python powerbi.py`. The embedded extract does not update from the live site.
 
 ## Sources
 
