@@ -14,8 +14,8 @@ base = "https://developer.microsoft.com/json-schemas/fabric/item/"
 urls = {}
 
 
-def document(name, schema, **data):
-    path = root / name
+def document(filename, schema, **data):
+    path = root / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     if schema:
         data["$schema"] = base + schema + "/schema.json"
