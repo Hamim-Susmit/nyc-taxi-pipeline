@@ -38,11 +38,11 @@ jobs:
           docker compose exec -T postgres psql -U airflow -d taxi_analytics -v ON_ERROR_STOP=1 <<'SQL'
           BEGIN;
           UPDATE taxi_lineage SET source_sha256='stale' WHERE layer='facts';
-          DO $ BEGIN
+          DO $check$ BEGIN
             IF EXISTS (SELECT FROM published_days) THEN
               RAISE EXCEPTION 'Stale records visible';
             END IF;
-          END $;
+          END $check$;
           ROLLBACK;
           SQL
           docker compose up -d --no-deps dashboard
