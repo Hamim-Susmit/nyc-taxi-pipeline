@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC Yellow Taxi | Demand explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#142e35;font:15px Arial,sans-serif}
+header{background:#102e35;color:white;border-top:6px solid #ffc33b}
+main,header div{max-width:1220px;margin:auto;padding:23px 32px}
+header div,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header b{letter-spacing:2px;font-size:13px}header b:before{content:"NYC";background:#ffc33b;color:#102e35;padding:6px;margin-right:12px;letter-spacing:-1px;font-size:16px}
+h1{font-size:34px;letter-spacing:-1px;margin:6px 0}h2{font-size:18px;margin:0}p,small{color:#54696d;line-height:1.5}p{margin:6px 0}
+button,select{border:1px solid #cdd7d4;background:white;color:#163840;font:inherit;padding:9px 14px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:#143c43;color:white}button:hover,select:hover{outline:2px solid #edaf2a}
+section,article{background:white;border:1px solid #dae2de;border-radius:12px;padding:20px;margin-top:16px}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+strong{display:block;font-size:clamp(19px,2vw,29px);letter-spacing:-.6px;margin:9px 0 4px}
+article:first-child{background:#ffca48;border-color:#ffca48}article:first-child small{color:#243a3e}
+#bars{height:190px;display:flex;align-items:end;gap:5px;margin:15px 0 25px;background:repeating-linear-gradient(to top,#e7efec 0 1px,transparent 1px 25%)}
+.bar{background:#137c78;position:relative;flex:1;border-radius:4px 4px 0 0;min-width:0}
+.bar span{position:absolute;top:calc(100% + 6px);font-size:11px;width:100%;text-align:center}
+.bar:hover,.bar:focus{background:#ffc33b}
+#heat{display:grid;grid-template-columns:38px repeat(24,1fr);gap:4px;font-size:12px;align-items:center;text-align:center;min-width:655px;margin:12px 0}
+.cell{height:23px;border-radius:3px}.cell:focus,.cell:hover{outline:2px solid #e49d0d}
+#legend{display:inline-block;width:95px;height:10px;background:linear-gradient(90deg,#e6f4ef,#00615e);margin:0 7px}
+@media(max-width:760px){#cards{grid-template-columns:1fr 1fr;gap:5px}article,section,main{padding:10px}#bars{gap:2px}.bar:nth-child(even) span{display:none}button{font-size:13px;padding:8px}}
+</style>
+<header><div><b>YELLOW TAXI &nbsp; / &nbsp; ANALYTICS</b><span id="month">NYC TLC</span></div></header>
+<main>
+<div class="row"><h1>Pickup demand</h1><nav id="filters">
+<button aria-pressed="true">All days</button><button aria-pressed="false">Weekdays</button><button aria-pressed="false">Weekends</button>
+<button id="csv" disabled>Export CSV ↓</button></nav></div>
+<p id="status" role="status">Reading the reporting database…</p>
+<div id="content" hidden>
+<div id="cards"></div>
+<section><div class="row"><h2>Daily performance</h2><select aria-label="Daily metric" id="metric"><option value="trips">Trips</option><option value="cents">Passenger charges</option></select></div>
+<p id="peak"></p><div id="bars"></div><small id="detail"></small></section>
+<section><div class="row"><h2>When are pickups busiest?</h2><small>Low <i id="legend"></i> High</small></div>
+<p>Average pickups per observed day, by local hour. Blank cells have no observations.</p>
+<div style="overflow:auto"><div id="heat"></div></div><small id="point"></small></section>
+<p><small>Source · NYC TLC yellow taxi records. Accepted trips only. Charges include applicable fees and exclude cash tips. Reload for the latest snapshot.</small></p>
+</div></main>
+<script>
+const el=id=>document.getElementById(id), fmt=n=>n.toLocaleString('en-US'),
+ usd=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'}),
+ dow=r=>(new Date(r.date+'T00:00:00Z').getUTCDay()+6)%7,
+ names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+ sum=(a,k)=>a.reduce((t,r)=>t+r[k],0), hh=h=>String(h).padStart(2,'0')+':00';
+let rows=[], selected=[], mode=0;
+function box(parent,cls,label,target){
+ const node=document.createElement('div');node.className=cls;node.title=label;
+ node.tabIndex=0;node.setAttribute('aria-label',label);
+ node.onfocus=node.onmouseenter=()=>el(target).textContent=label;
+ el(parent).append(node);return node;
+}
+function render(){
+ selected=rows.filter(r=>!mode||(mode===1?dow(r)<5:dow(r)>=5));
+ const n=selected.length;el('content').hidden=!n;el('csv').disabled=!n;
+ if(!n){el('status').textContent='No verified rows for this selection. Check the pipeline audit.';return}
+ const trips=sum(selected,'trips'), cost=sum(selected,'cents');
+ const hours=Array.from({length:24},(_,h)=>selected.reduce((s,r)=>s+(r.hours[h]||0),0));
+ const top=Math.max(...hours);
+ el('status').textContent=n+' observed days · '+fmt(Math.round(trips/n))+' trips per day on average';
+ el('cards').innerHTML=[['Accepted trips',fmt(trips)],['Passenger charges',usd(cost)],['Average charge',usd(cost/trips)],['Peak pickup hour',hh(hours.indexOf(top))]].map(([k,v])=>'<article><small>'+k+'</small><strong>'+v+'</strong></article>').join('');
+ const k=el('metric').value, val=v=>k==='trips'?fmt(v)+' trips':usd(v);
+ const best=selected.reduce((a,b)=>a[k]>=b[k]?a:b);
+ el('peak').textContent='Highest day · '+best.date+'  /  '+val(best[k]);
+ el('bars').replaceChildren();el('detail').textContent='Day of month · Hover or focus a bar for its exact value.';
+ for(const r of selected){
+  const b=box('bars','bar',r.date+' · '+val(r[k]),'detail');
+  b.style.height=100*r[k]/Math.max(1,best[k])+'%';if(r===best)b.style.background='#edaa1e';
+  b.innerHTML='<span>'+r.date.slice(-2)+'</span>';
+ }
+ const cells=[];
+ names.forEach((name,i)=>{
+  const group=selected.filter(r=>dow(r)===i);if(!group.length)return;
+  hours.forEach((_,h)=>{
+   const a=group.filter(r=>r.hours[h]!=null);
+   cells.push([name,h,a.length?a.reduce((s,r)=>s+r.hours[h],0)/a.length:null]);
+  });
+ });
+ const max=Math.max(1,...cells.map(c=>c[2]||0));
+ el('heat').innerHTML='<span></span>'+hours.map((_,i)=>'<span>'+i+'</span>').join('');
+ for(const [day,h,v] of cells){
+  if(!h)el('heat').insertAdjacentHTML('beforeend','<b>'+day+'</b>');
+  const cell=box('heat','cell',day+' '+hh(h)+' · '+(v==null?'No data':fmt(Math.round(v))+' average pickups'),'point');
+  if(v!=null)cell.style.background='color-mix(in srgb,#00615e '+100*v/max+'%,#e6f4ef)';
+ }
+ el('point').textContent='Peak hour · '+hh(hours.indexOf(top))+' / '+fmt(top)+' trips ('+(100*top/trips).toFixed(2)+'%)';
+}
+const buttons=[...document.querySelectorAll('[aria-pressed]')];
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
+el('metric').onchange=render;
+el('csv').onclick=()=>{
+ const csv=['date,trips,charges_usd',...selected.map(r=>[r.date,r.trips,(r.cents/100).toFixed(2)].join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='taxi-'+selected[0].date+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+fetch('/days').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+ rows=data;if(rows.length)el('month').textContent=rows[0].date+'  –  '+rows.at(-1).date;
+ render();
+}).catch(()=>el('status').textContent='Reporting unavailable. Check PostgreSQL and reload.');
+</script></html>

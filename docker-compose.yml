@@ -34,6 +34,7 @@ services:
           createdb -h postgres -U airflow taxi_analytics
         fi
         psql -h postgres -U airflow -d taxi_analytics -v ON_ERROR_STOP=1 -f /sql/create_tables.sql
+        psql -h postgres -U airflow -d taxi_analytics -v ON_ERROR_STOP=1 -f /sql/reporting.sql
 
   airflow-init:
     image: nyc-taxi-airflow:local
@@ -102,6 +103,22 @@ services:
       - ./scripts:/opt/airflow/scripts
       - ./sql:/opt/airflow/sql
       - ./data:/opt/airflow/data
+
+  dashboard:
+    image: nyc-taxi-airflow:local
+    entrypoint: ["python", "/dashboard/server.py"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: taxi_reporting
+      PGUSER: taxi_dashboard
+      PGPASSWORD: local_dashboard
+    depends_on:
+      warehouse-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./dashboard:/dashboard:ro
 
 volumes:
   postgres-db:
