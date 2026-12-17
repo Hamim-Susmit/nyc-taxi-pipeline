@@ -1,23 +1,51 @@
-# NYC Taxi Data Analytics Pipeline
+# NYC Yellow Taxi Pipeline
 
-A production-style data engineering pipeline that ingests NYC Taxi trip data, cleans and transforms it, and builds analytics-ready tables using Python, SQL, Airflow, PostgreSQL, and Docker.
+Replay a published NYC Taxi and Limousine Commission month with Airflow, PostgreSQL and Docker Compose. The loader streams Parquet into a temporary file and copies seven columns in 50,000-row batches. A final audit compares each daily and hourly group against staged trips and checks the source identity.
 
-## Features
-- Raw → Staging → Analytics layered data model
-- Automated ingestion and transformations
-- Data quality filters and derived fields
-- Analytics tables for daily and hourly metrics
-- Orchestrated with Airflow
-- Fully containerized for reproducible local execution
+**January 2024** · 2,964,624 input trips · 2,869,979 accepted · 744 hourly groups · $78,478,894.71 recorded charges.
 
-## Tech Stack
-Python · Airflow · PostgreSQL · Docker · SQL · Pandas
+[Results, chart, dictionary and troubleshooting](docs/validation.md) · [Reference metrics](docs/january-2024.json) · [CI workflow](.github/workflows/tlc-replay.yml) · [TLC source](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 
-## Project Status
-MVP version — focused on clarity, structure, and production-style design.
+## Architecture
 
-## Local run
+```mermaid
+flowchart LR
+    A[TLC Parquet] --> B[Stream and hash]
+    B --> C[(Raw snapshot)]
+    C --> D[Classify rows]
+    D --> E[(Staging)]
+    D --> F[Quality counts]
+    E --> G[Daily and hourly facts]
+    G --> H[Peak hours]
+    G --> I[Snapshot audit]
+    F --> I
+```
 
-Use Docker Compose v2 with a dedicated development volume. Set TAXI_MONTH to a published YYYY-MM partition, then run `docker compose up --build -d`. The initialization services create the warehouse and migrate Airflow metadata. For the first login run `docker compose exec airflow-webserver airflow users create --username analyst --firstname Local --lastname Analyst --role Admin --email analyst@example.invalid` and enter a local password. Open http://localhost:8080, unpause nyc_taxi_pipeline and trigger a run.
+## Reproduce the run
 
-Inspect results with `docker compose exec postgres psql -U airflow -d taxi_analytics -c "SELECT * FROM fact_trips_daily ORDER BY date"`. The daily schedule replaces one configured month, so this is a snapshot, not a cumulative warehouse. Failed raw imports roll back. Stage and fact refreshes commit separately. Local credentials are for isolated development only.
+Use Linux with Docker Compose v2, outbound HTTPS, free disk for the Airflow image, PostgreSQL and temporary tables, and an isolated development volume. From the repository root run the following commands. On Linux the bind-mounted log directory must be writable by container UID 50000.
+
+```bash
+export TAXI_MONTH=2024-01
+mkdir -p airflow/logs
+sudo chown 50000:0 airflow/logs
+docker compose build airflow-init
+docker compose up -d postgres
+docker compose run --rm warehouse-init
+docker compose run --rm --no-deps airflow-init
+docker compose run --rm --no-deps airflow-scheduler dags test nyc_taxi_pipeline 2024-02-01
+docker compose run --rm --no-deps --entrypoint python airflow-scheduler /opt/airflow/scripts/audit_snapshot.py
+docker compose exec postgres psql -U airflow -d taxi_analytics -c "SELECT * FROM taxi_peak_hours ORDER BY demand_rank, hour"
+```
+
+The logical date passed to Airflow does not select the input. Set TAXI_MONTH before starting containers. The DAG refreshes one snapshot daily. Changing the month replaces the previous snapshot. Each layer commits separately. Only use a snapshot after verify_snapshot succeeds. The file digest detects a different source even when counts match. For repeated loads of identical bytes the digest identifies the file, not a unique execution.
+
+## Optional scheduler and UI
+
+After initialization, run `docker compose up -d --no-deps airflow-scheduler airflow-webserver`. For the first login use `docker compose exec airflow-webserver airflow users create --username analyst --firstname Local --lastname Analyst --role Admin --email analyst@example.invalid` and enter a local password. Open http://localhost:8080, inspect nyc_taxi_pipeline and unpause it for scheduled execution. Avoid running the manual replay alongside the scheduler. Use `docker compose stop` to stop services and retain data.
+
+The Compose credentials are for a private local demo. CI validates a containerized DAG execution, not continuous scheduling, public deployment or production security.
+
+## Tests
+
+Run `python -m pip install -r requirements.txt pytest` on Python 3.11 followed by `python -m pytest -q tests/test_ingest.py` for the offline HTTP failure check. Database fixtures replace raw and derived data. Use only a disposable database with TEST_DB_URL and the four POSTGRES variables targeting the same instance, as in [functional CI](.github/workflows/functional-tests.yml). Run `python -m pytest -q tests/test_functional_restoration.py tests/test_snapshot.py` there. The real replay uses a separate Compose database.

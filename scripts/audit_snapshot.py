@@ -13,6 +13,9 @@ def audit():
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         cur.execute("SELECT month_start, source_sha256, raw_rows FROM taxi_snapshot")
         month, digest, raw = cur.fetchone()
+        cur.execute("SELECT layer, source_sha256 FROM taxi_lineage")
+        if dict(cur.fetchall()) != {"staging": digest, "facts": digest}:
+            raise ValueError("Stale snapshot lineage")
         cur.execute("SELECT reason, rows_count FROM taxi_quality ORDER BY reason")
         quality = dict(cur.fetchall())
         cur.execute("SELECT count(*) FROM raw_taxi_trips")

@@ -40,3 +40,8 @@ SELECT hour, SUM(total_trips)::bigint AS trips,
        ROUND(100.0 * SUM(total_trips) / NULLIF(SUM(SUM(total_trips)) OVER (), 0), 2) AS share_pct,
        DENSE_RANK() OVER (ORDER BY SUM(total_trips) DESC) AS demand_rank
 FROM fact_trips_hourly GROUP BY hour;
+
+CREATE TABLE IF NOT EXISTS taxi_lineage (
+    layer text PRIMARY KEY CHECK (layer IN ('staging', 'facts')),
+    source_sha256 text NOT NULL
+);

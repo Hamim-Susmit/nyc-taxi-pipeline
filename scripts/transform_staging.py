@@ -11,7 +11,7 @@ def run_transform():
         month = os.getenv("TAXI_MONTH", "2024-01") + "-01"
         cur.execute("LOCK TABLE raw_taxi_trips IN SHARE MODE")
         cur.execute("SELECT month_start = %s FROM taxi_snapshot", (month,))
-        if cur.fetchone() == (False,):
+        if cur.fetchone() != (True,):
             raise ValueError("Source month differs from configured month")
         cur.execute("""
             CREATE TEMP TABLE classified ON COMMIT DROP AS
@@ -38,3 +38,7 @@ def run_transform():
         """)
         if not cur.rowcount:
             raise ValueError("No valid trips. Prior staging retained.")
+        cur.execute("""
+            INSERT INTO taxi_lineage SELECT 'staging', source_sha256 FROM taxi_snapshot
+            ON CONFLICT (layer) DO UPDATE SET source_sha256 = excluded.source_sha256
+        """)

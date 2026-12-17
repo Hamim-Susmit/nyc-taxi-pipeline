@@ -29,6 +29,7 @@ jobs:
           docker compose run --rm --no-deps airflow-scheduler dags test nyc_taxi_pipeline 2024-02-01
           docker compose run --rm --no-deps --entrypoint python airflow-scheduler /opt/airflow/scripts/audit_snapshot.py | tee report.json
           python -c 'import json; r=json.load(open("report.json")); assert r["days"] == 31 and r["hours"] == 744 and r["month"] == "2024-01-01"'
+          diff -u <(jq -S . docs/january-2024.json) <(jq -S . report.json)
       - uses: actions/upload-artifact@v4
         with:
           name: january-2024

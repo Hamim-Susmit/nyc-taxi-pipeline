@@ -1,3 +1,7 @@
+# Current evidence
+
+[January 2024 replay and limitations](docs/validation.md). The full DAG ran in Docker Compose against the published Parquet file. Earlier snapshots below describe their own commits.
+
 # Project evidence
 
 Ingestion reads January 2024 NYC yellow taxi Parquet data and inserts seven fields into PostgreSQL. Airflow DAG, staging and analytics scripts exist; full execution and row counts unverified.

@@ -47,11 +47,13 @@ def test_quality_and_rollback(monkeypatch):
         run_analytics()
         from scripts.audit_snapshot import audit
         audit()
-        get.return_value.iter_content.return_value = [pd.DataFrame(rows[1:], columns=COLUMNS).to_parquet(index=False)]
+        get.return_value.iter_content.return_value = [pd.DataFrame(rows[1:] + [rows[1]], columns=COLUMNS).to_parquet(index=False)]
         run_ingest()
         with pytest.raises(ValueError, match="No valid trips"):
             run_transform()
-        with pytest.raises(ValueError, match="Raw/quality"):
+        with pytest.raises(ValueError, match="Stale staging"):
+            run_analytics()
+        with pytest.raises(ValueError, match="Stale snapshot"):
             audit()
     with psycopg2.connect(os.environ["TEST_DB_URL"]) as conn, conn.cursor() as cur:
         cur.execute("SELECT reason, rows_count FROM taxi_quality")
