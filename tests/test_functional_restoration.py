@@ -8,6 +8,7 @@ def test_pipeline():
     with psycopg2.connect(os.environ["TEST_DB_URL"]) as conn:
         with conn.cursor() as c:
             c.execute(Path("sql/create_tables.sql").read_text())
+            c.execute("TRUNCATE raw_taxi_trips")
             c.execute("""INSERT INTO raw_taxi_trips VALUES
             ('2024-01-01 10:00','2024-01-01 10:10',1,2,10,12,2),
             ('2024-01-01 10:30','2024-01-01 10:40',1,3,20,25,5),

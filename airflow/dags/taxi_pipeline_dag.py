@@ -19,6 +19,7 @@ with DAG(
     start_date=datetime(2024,1,1),
     schedule_interval="@daily",
     catchup=False,
+    max_active_runs=1,
     default_args=default_args
 ) as dag:
 
