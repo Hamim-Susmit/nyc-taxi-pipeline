@@ -22,3 +22,21 @@ CREATE TABLE IF NOT EXISTS fact_trips_hourly (
   hour INT,
   total_trips INT
 );
+
+CREATE TABLE IF NOT EXISTS taxi_snapshot (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    month_start date NOT NULL,
+    source_sha256 text NOT NULL,
+    raw_rows bigint NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS taxi_quality (
+    reason text PRIMARY KEY,
+    rows_count bigint NOT NULL
+);
+
+CREATE OR REPLACE VIEW taxi_peak_hours AS
+SELECT hour, SUM(total_trips)::bigint AS trips,
+       ROUND(100.0 * SUM(total_trips) / NULLIF(SUM(SUM(total_trips)) OVER (), 0), 2) AS share_pct,
+       DENSE_RANK() OVER (ORDER BY SUM(total_trips) DESC) AS demand_rank
+FROM fact_trips_hourly GROUP BY hour;

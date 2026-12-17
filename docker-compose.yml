@@ -36,6 +36,7 @@ services:
         psql -h postgres -U airflow -d taxi_analytics -v ON_ERROR_STOP=1 -f /sql/create_tables.sql
 
   airflow-init:
+    image: nyc-taxi-airflow:local
     build:
       context: .
       dockerfile: Dockerfile.airflow
@@ -48,6 +49,7 @@ services:
     command: db migrate
 
   airflow-webserver:
+    image: nyc-taxi-airflow:local
     build:
       context: .
       dockerfile: Dockerfile.airflow
@@ -76,6 +78,7 @@ services:
       - ./data:/opt/airflow/data
 
   airflow-scheduler:
+    image: nyc-taxi-airflow:local
     build:
       context: .
       dockerfile: Dockerfile.airflow

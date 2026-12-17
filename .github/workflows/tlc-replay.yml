@@ -1,0 +1,36 @@
+name: TLC replay
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tlc-replay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  airflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TAXI_MONTH: '2024-01'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize isolated warehouse
+        run: |
+          mkdir -p airflow/logs
+          sudo chown 50000:0 airflow/logs
+          docker compose build airflow-init
+          docker compose up -d postgres
+          docker compose run --rm warehouse-init
+          docker compose run --rm --no-deps airflow-init
+      - name: Execute DAG and reconcile the source
+        run: |
+          docker compose run --rm --no-deps airflow-scheduler dags test nyc_taxi_pipeline 2024-02-01
+          docker compose run --rm --no-deps --entrypoint python airflow-scheduler /opt/airflow/scripts/audit_snapshot.py | tee report.json
+          python -c 'import json; r=json.load(open("report.json")); assert r["days"] == 31 and r["hours"] == 744 and r["month"] == "2024-01-01"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: january-2024
+          path: report.json
+          if-no-files-found: error

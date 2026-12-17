@@ -1,6 +1,7 @@
 """Stream one TLC month and replace the raw snapshot only after successful validation."""
 from contextlib import closing
 from io import StringIO
+import hashlib
 import os
 import re
 from tempfile import TemporaryFile
@@ -18,10 +19,12 @@ def run_ingest():
     if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
         raise ValueError("TAXI_MONTH must be YYYY-MM")
     url = f"https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_{month}.parquet"
+    digest = hashlib.sha256()
     with TemporaryFile() as source:
         with closing(requests.get(url, timeout=120, stream=True)) as response:
             response.raise_for_status()
             for block in response.iter_content(1024 * 1024):
+                digest.update(block)
                 source.write(block)
         source.seek(0)
         parquet = pq.ParquetFile(source)
@@ -44,4 +47,10 @@ def run_ingest():
                 count += len(frame)
             if count != parquet.metadata.num_rows:
                 raise ValueError("Incomplete import")
+            cur.execute("""
+                INSERT INTO taxi_snapshot (singleton, month_start, source_sha256, raw_rows)
+                VALUES (true, %s, %s, %s)
+                ON CONFLICT (singleton) DO UPDATE SET month_start=excluded.month_start,
+                    source_sha256=excluded.source_sha256, raw_rows=excluded.raw_rows
+            """, (month + "-01", digest.hexdigest(), count))
     print(f"Imported {count} rows for {month}")

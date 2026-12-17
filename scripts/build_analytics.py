@@ -1,38 +1,41 @@
-import psycopg2
+from contextlib import closing
 import os
+import psycopg2
+
 
 def run_analytics():
-    conn = psycopg2.connect(
-        host=os.getenv("POSTGRES_HOST"),
-        dbname=os.getenv("POSTGRES_DB"),
-        user=os.getenv("POSTGRES_USER"),
-        password=os.getenv("POSTGRES_PASSWORD")
-    )
-    cur = conn.cursor()
-
-    cur.execute("TRUNCATE fact_trips_daily")
-    cur.execute("""
-        INSERT INTO fact_trips_daily
-        SELECT
-            DATE(tpep_pickup_datetime) AS date,
-            COUNT(*) AS total_trips,
-            SUM(total_amount) AS total_revenue
-        FROM stg_taxi_trips
-        GROUP BY 1
-    """)
-
-    cur.execute("TRUNCATE fact_trips_hourly")
-    cur.execute("""
-        INSERT INTO fact_trips_hourly
-        SELECT
-            DATE(tpep_pickup_datetime),
-            EXTRACT(HOUR FROM tpep_pickup_datetime),
-            COUNT(*)
-        FROM stg_taxi_trips
-        GROUP BY 1,2
-    """)
-
-    conn.commit()
-    cur.close()
-    conn.close()
-    print("Analytics built.")
+    with closing(psycopg2.connect(
+        host=os.environ["POSTGRES_HOST"], dbname=os.environ["POSTGRES_DB"],
+        user=os.environ["POSTGRES_USER"], password=os.environ["POSTGRES_PASSWORD"]
+    )) as conn, conn, conn.cursor() as cur:
+        cur.execute("LOCK TABLE stg_taxi_trips IN SHARE MODE")
+        cur.execute("TRUNCATE fact_trips_daily")
+        cur.execute("""
+            INSERT INTO fact_trips_daily
+            SELECT
+                DATE(tpep_pickup_datetime) AS date,
+                COUNT(*) AS total_trips,
+                SUM(total_amount) AS total_revenue
+            FROM stg_taxi_trips
+            GROUP BY 1
+        """)
+    
+        cur.execute("TRUNCATE fact_trips_hourly")
+        cur.execute("""
+            INSERT INTO fact_trips_hourly
+            SELECT
+                DATE(tpep_pickup_datetime),
+                EXTRACT(HOUR FROM tpep_pickup_datetime),
+                COUNT(*)
+            FROM stg_taxi_trips
+            GROUP BY 1,2
+        """)
+        cur.execute("""
+            SELECT COUNT(*) > 0 AND COUNT(*) = (SELECT SUM(total_trips) FROM fact_trips_daily)
+                AND COUNT(*) = (SELECT SUM(total_trips) FROM fact_trips_hourly)
+                AND SUM(total_amount) = (SELECT SUM(total_revenue) FROM fact_trips_daily)
+                AND COUNT(*) = (SELECT rows_count FROM taxi_quality WHERE reason = 'accepted')
+            FROM stg_taxi_trips
+        """)
+        if cur.fetchone() != (True,):
+            raise ValueError("Trip counts or totals do not reconcile")

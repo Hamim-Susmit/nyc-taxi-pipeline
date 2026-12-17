@@ -6,6 +6,7 @@ sys.path.insert(0, "/opt/airflow/scripts")
 
 from ingest_raw_data import run_ingest
 from transform_staging import run_transform
+from audit_snapshot import audit
 from build_analytics import run_analytics
 
 default_args = {
@@ -38,4 +39,5 @@ with DAG(
         python_callable=run_analytics,
     )
 
-    ingest >> transform >> analytics
+    verify = PythonOperator(task_id="verify_snapshot", python_callable=audit)
+    ingest >> transform >> analytics >> verify
