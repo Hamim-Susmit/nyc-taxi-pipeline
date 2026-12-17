@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC Taxi Intelligence · 2024</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#132d37;font:16px/1.46 system-ui,sans-serif}
+header{background:#102b37;color:white;border-bottom:4px solid #ffbf32}
+.wrap{max-width:1320px;margin:auto;padding:24px 4%}
+.row,nav,header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header .wrap{padding-block:16px}header b{letter-spacing:1px}header em{font:bold 19px Arial;background:#ffbf32;color:#122d37;padding:5px 7px;margin-right:12px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,38px);letter-spacing:-1.5px}h2{font-size:21px;letter-spacing:-.5px}h3{font-size:16px}
+a{color:#006962}header a{color:#d7e6eb}button,select{font:inherit;cursor:pointer;padding:8px 13px;border:1px solid #c9d6da;border-radius:7px;color:#132d37;background:white}
+button:hover,button:focus,select:focus{outline:2px solid #d69400}button[aria-pressed=true]{background:#193e49;color:white}
+select{appearance:none;padding-right:33px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M1 1L7 7L13 1' stroke='%23132d37' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center}
+nav{gap:7px}small,.note,footer{font-size:14px;color:#506672}p{margin-top:6px}
+article,section{border-radius:14px;background:white;border:1px solid #dce4e7;padding:19px;min-width:0}
+#kpis,.two,.atlas{display:grid;gap:16px;margin:18px 0}
+#kpis{grid-template-columns:repeat(4,1fr)}#kpis article:first-child{background:#ffca49;border-color:#ffca49}#kpis article:first-child small{color:#18303a}
+strong{display:block;font-size:clamp(20px,2.2vw,30px);letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.two{grid-template-columns:1fr 1fr}.atlas{grid-template-columns:1.5fr 1fr}
+.map{background:#112f3e;color:white;position:relative}.map small{color:#dcecf0}
+#geo{display:block;width:100%;height:460px;touch-action:pan-y}
+#geo path{stroke:#123441;stroke-width:1;cursor:pointer;vector-effect:non-scaling-stroke}
+#geo path.active,#geo path:hover{stroke:white;stroke-width:2;fill:#ffad22}
+#geo text{font-weight:650;fill:white;paint-order:stroke;stroke:#112f3e;stroke-width:4;pointer-events:none;letter-spacing:1px}
+#key{display:inline-block;width:125px;height:11px;background:linear-gradient(to right,#265368,#259793,#93d6ac,#ffd057);margin:0 8px}
+#detail{padding:12px 14px;background:#e9f5f1;border-radius:9px;margin:14px 0}
+#detail b{display:block;font-size:19px}#search{max-width:100%;width:100%;margin-top:13px}
+.rank{display:grid;grid-template-columns:1fr auto;position:relative;width:100%;text-align:left;gap:6px;padding:10px 3px 12px;border:0;border-bottom:1px solid #eef1f2;font-size:14px}
+.rank i{position:absolute;bottom:1px;height:4px;background:#0e8882;border-radius:3px}
+#trend{margin:16px 0}.scroll{overflow:auto}#chart{width:100%;min-width:670px;display:block}#chart text{fill:#475d69;font:14px Arial}#chart circle:focus{stroke:#102b37;stroke-width:2}
+#compare div{display:grid;grid-template-columns:130px 1fr 72px;align-items:center;margin-top:14px;font-size:14px;gap:8px}
+#compare i{height:15px;border-radius:3px;background:#0a817c}#compare div:nth-child(even) i{background:#efb134}
+table{width:100%;font-size:14px;border-collapse:collapse}td,th{text-align:right;padding:9px 3px;border-bottom:1px solid #dbe6e7}
+td:first-child,th:first-child{text-align:left}footer{padding:24px 0}#alertlist{max-height:300px;overflow:auto}
+[hidden]{display:none!important}@media(max-width:850px){.atlas,.two{grid-template-columns:1fr}#kpis{grid-template-columns:1fr 1fr}#geo{height:360px}nav{font-size:14px}.wrap{padding:14px}#kpis article{padding:12px}button{padding:8px}.atlas section{padding:14px}#compare div{grid-template-columns:100px 1fr 67px}}
+</style>
+<header><div class="wrap"><b><em>NYC</em> TAXI INTELLIGENCE</b><a href="daily.csv" download>Download daily CSV</a></div></header>
+<main class="wrap">
+<div class="row"><div><h1>Yellow taxi demand</h1><p class="note">New York City · 2024 · Historical analysis</p></div>
+<nav><button id="explore" aria-pressed="true">Zone explorer</button><button id="predict" aria-pressed="false">Forecast review</button></nav></div>
+<p id="status" role="status">Loading verified data…</p>
+<div id="app" hidden>
+<div id="kpis"></div>
+<div id="spatial">
+<div class="row"><h2>Where do trips begin and end?</h2>
+<nav><select id="month" aria-label="Period"><option value="0">Full year</option></select><select id="metric" aria-label="Map measure"><option value="pickups">Pickups</option><option value="dropoffs">Drop-offs</option><option value="charges">Pickup charges</option></select></nav></div>
+<div class="atlas">
+<section class="map"><div class="row"><small>Lower <span id="key"></span> Higher · rank scale</small><nav><button id="zoom" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="reset">Fit NYC</button></nav></div>
+<svg id="geo" viewBox="35 115 830 810" aria-label="NYC taxi zones"></svg>
+<small id="mapnote"></small></section>
+<section><h2>Zone profile</h2><select id="search" aria-label="Choose taxi zone"></select><div id="detail"></div><h3 id="rlabel"></h3><div id="ranks"></div></section>
+</div></div>
+<div id="summary" hidden></div>
+<section id="trend"><div class="row"><h2 id="ctitle"></h2><small id="legend"></small></div><div class="scroll"><svg id="chart" viewBox="0 0 1100 255"></svg></div><p id="tip" class="note"></p></section>
+<div class="two">
+<section><h2>Weather and calendar</h2><p class="note">Mean daily pickups · observed conditions</p><div id="compare"></div><p class="note" id="weather"></p></section>
+<section><h2>Unusual pickup days</h2><p class="note">Compared with the prior eight matching weekdays</p><div id="alertlist"></div></section>
+</div>
+<footer>Accepted trips only. Passenger charges exclude cash tips. One weather station represents the city. Comparisons are descriptive. <a href="https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page">NYC TLC</a> · <a href="https://www.ncei.noaa.gov/">NOAA</a> · <a href="zones.csv" download>Zone totals</a> · <a href="sources.csv" download>Source hashes</a></footer>
+</div></main>
+<script>
+const el=id=>document.getElementById(id),fmt=x=>Math.round(x).toLocaleString('en-US'),
+cash=x=>'$'+fmt(x),sum=(a,k)=>a.reduce((s,r)=>s+r[k],0),
+months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
+colors=['#265368','#2c7285','#259793','#61bca8','#93d6ac','#f9d15d'];
+let data,mode=false,selected,metrics,zoom=1;
+const label=id=>data.areas[id].name;
+function choose(id){
+ selected=id;
+ el('search').value=id;
+ const m=metrics[id],a=data.areas[id];
+ el('detail').innerHTML='<b>'+a.name+'</b>'+a.borough+' · zone '+id+'<p>'+fmt(m.pickups)+' pickups · '+fmt(m.dropoffs)+' drop-offs</p><small>'+cash(m.charges)+' in pickup charges</small>';
+ document.querySelectorAll('#geo path').forEach(p=>p.classList.toggle('active',p.id==='z'+id));
+ if(zoom>1)focusMap();
+}
+function focusMap(){
+ let box=el('z'+selected).getBBox(), w=830/zoom,h=810/zoom;
+ el('geo').setAttribute('viewBox',zoom===1?'35 115 830 810':[box.x+box.width/2-w/2,box.y+box.height/2-h/2,w,h].join(' '));
+}
+function map(month){
+ let k=el('metric').value, value=n=>k==='charges'?cash(n):fmt(n);
+ metrics=Object.fromEntries(Object.keys(data.areas).map(id=>[id,{pickups:0,dropoffs:0,charges:0}]));
+ let missed=0;
+ for(const row of data.zones){
+  if(month&&row.m!==month)continue;
+  const m=metrics[row.zone_id];
+  if(!m){missed+=row[k];continue}
+  for(const key of Object.keys(m))m[key]+=row[key];
+ }
+ const ranked=Object.keys(metrics).sort((a,b)=>metrics[b][k]-metrics[a][k]);
+ el('geo').innerHTML=ranked.map((id,i)=>'<path id="z'+id+'" fill-rule="evenodd" d="'+data.areas[id].path+'" fill="'+colors[i<10?5:i<30?4:i<65?3:i<120?2:i<185?1:0]+'"><title>'+label(id)+' · '+value(metrics[id][k])+'</title></path>').join('');
+ for(const id of ranked)el('z'+id).onclick=()=>choose(id);
+ el('mapnote').textContent='263 zones · Top 10 in yellow · '+value(missed)+' outside mapped IDs. Select a zone, then zoom.';
+ el('rlabel').textContent='Top zones · '+el('metric').selectedOptions[0].text;
+ el('ranks').replaceChildren();
+ for(const id of ranked.slice(0,7)){
+  let b=document.createElement('button');b.className='rank';
+  b.innerHTML='<span>'+label(id)+'</span><b>'+value(metrics[id][k])+'</b><i style="width:'+100*metrics[id][k]/metrics[ranked[0]][k]+'%"></i>';
+  b.onclick=()=>choose(id);el('ranks').append(b);
+ }
+ choose(ranked[0]);
+}
+function trend(days){
+ const groups=days.length>31?months.map((m,i)=>days.filter(d=>+d.service_date.slice(5,7)===i+1)):days.map(d=>[d]);
+ const points=groups.map((a,i)=>({name:days.length>31?months[i]:a[0].service_date,actual:sum(a,'trips')/a.length,forecast:a[0].forecast,baseline:a[0].prior_week,flag:a.length===1&&a[0].flag}));
+ const keys=mode?['actual','forecast','baseline']:['actual'];
+ const vals=points.flatMap(d=>keys.map(k=>d[k])),lo=Math.floor(Math.min(...vals)/20000)*20000,hi=Math.ceil(Math.max(...vals)/20000)*20000;
+ const x=i=>80+i*990/(points.length-1),y=v=>210-(v-lo)*185/(hi-lo||1);
+ let svg='';
+ for(let i=0;i<=4;i++){
+  let v=lo+(hi-lo)*i/4;
+  svg+='<path d="M80 '+y(v)+'H1070" stroke="#dce6e9"/><text x="70" text-anchor="end" y="'+(y(v)+5)+'">'+fmt(v)+'</text>';
+ }
+ points.forEach((p,i)=>svg+='<text x="'+x(i)+'" y="238" text-anchor="middle">'+p.name.slice(-3).replace(/^-/,'')+'</text>');
+ keys.forEach((k,j)=>{
+  svg+='<polyline fill="none" stroke="'+['#087975','#c57005','#778896'][j]+'" stroke-width="'+(j===2?2:3)+'" stroke-dasharray="'+(j===2?'5 5':'none')+'" points="'+points.map((p,i)=>x(i)+','+y(p[k])).join(' ')+'"/>';
+ });
+ points.forEach((p,i)=>svg+='<circle tabindex="0" cx="'+x(i)+'" cy="'+y(p.actual)+'" r="5" fill="'+(p.flag?'#b2294e':'#087975')+'"/>');
+ el('chart').innerHTML=svg;
+ el('ctitle').textContent=mode?'December · one-day-ahead forecast':days.length>31?'Daily pickups by month · average':'Daily pickups';
+ el('legend').textContent=mode?'Teal: observed · Orange: model · Dashed: prior week':'Select a month for daily detail';
+ el('tip').textContent='Hover or focus a point for counts. Red points mark unusual days.';
+ el('chart').querySelectorAll('circle').forEach((c,i)=>{
+  let p=points[i],tip=p.name+' · '+keys.map(k=>k+' '+fmt(p[k])).join(' · ');
+  c.setAttribute('aria-label',tip);c.onfocus=c.onmouseenter=()=>el('tip').textContent=tip;
+ });
+}
+function render(){
+ const m=mode?12:Number(el('month').value);
+ const days=data.daily.filter(d=>!m||+d.service_date.slice(5,7)===m);
+ const trips=sum(days,'trips'),cost=sum(days,'charges'),s=data.stats;
+ el('spatial').hidden=mode;el('summary').hidden=!mode;
+ el('predict').setAttribute('aria-pressed',mode);el('explore').setAttribute('aria-pressed',!mode);
+ const cards=mode?[['Model MAE',fmt(s.december_mae)],['Prior week MAE',fmt(s.december_baseline)],['Lower error',(100*(1-s.december_mae/s.december_baseline)).toFixed(1)+'%'],['Holdout days',days.length]]:
+ [['Accepted trips',fmt(trips)],['Passenger charges','$'+(cost/1e6).toFixed(1)+'M'],['Mean charge','$'+(cost/trips).toFixed(2)],['Daily average',fmt(trips/days.length)]];
+ el('kpis').innerHTML=cards.map(([name,val])=>'<article><small>'+name+'</small><strong>'+val+'</strong></article>').join('');
+ el('summary').innerHTML='<p>Mean absolute error (MAE) is measured in trips per day. Extra Trees uses past counts and calendar features. November validation preceded the December holdout. Each estimate uses actual counts through the preceding day.</p>';
+ if(!mode)map(m);
+ trend(days);
+ el('compare').replaceChildren();
+ for(const [name,subset] of [['Wet',days.filter(d=>d.precip_mm>0)],['Dry',days.filter(d=>d.precip_mm===0)],['Federal holiday',days.filter(d=>d.holiday)],['Other',days.filter(d=>!d.holiday)]]){
+  const mean=subset.length?sum(subset,'trips')/subset.length:0;
+  el('compare').insertAdjacentHTML('beforeend','<div><span>'+name+' ('+subset.length+')</span><i style="width:'+100*mean/Math.max(...days.map(d=>d.trips))+'%"></i><b>'+(subset.length?fmt(mean):'—')+'</b></div>');
+ }
+ el('weather').textContent='Central Park · '+sum(days,'precip_mm').toFixed(1)+' mm precipitation · '+(sum(days,'max_c')/days.length).toFixed(1)+' °C mean daily high. Wet days had measurable precipitation.';
+ const alerts=days.filter(d=>d.flag).sort((a,b)=>Math.abs(b.deviation)-Math.abs(a.deviation));
+ el('alertlist').innerHTML='<p>'+alerts.length+' flags · '+days.filter(d=>d.typical!==null).length+' eligible days</p><table><tr><th>Pickup date</th><th>Trips</th><th>Median</th><th>Change</th></tr>'+alerts.map(d=>'<tr><td>'+d.service_date+'</td><td>'+fmt(d.trips)+'</td><td>'+fmt(d.typical)+'</td><td>'+((d.trips/d.typical-1)*100).toFixed(1)+'%</td></tr>').join('')+'</table><p class="note">Flags exceed 3.5 scaled median absolute deviations in either direction. Review the calendar before interpreting them.</p>';
+}
+async function init(){
+ const response=await fetch('data.json');data=await response.json();
+ if(data.daily.length!==366||Object.keys(data.areas).length<250)throw Error('Incomplete annual dataset');
+ months.forEach((name,i)=>el('month').add(new Option(name+' 2024',i+1)));
+ Object.keys(data.areas).sort((a,b)=>label(a).localeCompare(label(b))).forEach(id=>el('search').add(new Option(label(id)+' · '+id,id)));
+ el('month').onchange=el('metric').onchange=render;
+ el('search').onchange=()=>choose(el('search').value);
+ el('zoom').onclick=()=>{zoom=Math.min(16,zoom*2);focusMap()};
+ el('out').onclick=()=>{zoom=Math.max(1,zoom/2);focusMap()};
+ el('reset').onclick=()=>{zoom=1;focusMap()};
+ el('predict').onclick=()=>{mode=true;render()};
+ el('explore').onclick=()=>{mode=false;render()};
+ el('app').hidden=false;render();el('status').hidden=true;
+}
+init().catch(e=>{el('status').textContent='Annual data unavailable. Please reload.';console.error(e)});
+</script></html>

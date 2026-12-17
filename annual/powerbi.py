@@ -18,7 +18,7 @@ def document(filename, schema, **data):
     path = root / filename
     path.parent.mkdir(parents=True, exist_ok=True)
     if schema:
-        data["$schema"] = base + schema + "/schema.json"
+        data["$schema"] = base.replace("/item/", "/pbip/") + schema + "/schema.json" if schema.startswith("pbip") else base + schema + "/schema.json"
         urls[path] = data
     path.write_text(json.dumps(data, indent=2))
 
